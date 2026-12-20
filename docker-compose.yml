@@ -2,6 +2,9 @@ services:
   backend:
     build:
       context: ./backend
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
     environment:
       SUPABASE_URL: ${SUPABASE_URL:-}
       SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:-}
