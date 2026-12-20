@@ -41,13 +41,13 @@ docker compose down
 
 ```dotenv
 SUPABASE_URL=https://YOUR_PROJECT.supabase.co
-SUPABASE_SERVICE_ROLE_KEY=YOUR_SERVER_ONLY_KEY
+SUPABASE_SECRET_KEY=sb_secret_YOUR_SERVER_ONLY_KEY
 DEMO_MODE=false
 ```
 
 5. Rebuild with `docker compose up --build`.
 
-The service-role key is used only by the backend. Never place it in frontend code and never commit `.env`.
+The secret key is used only by the backend. Never place it in frontend code and never commit `.env`.
 
 ## Initial end-to-end flow
 

@@ -43,7 +43,7 @@ SAMPLE_VISITORS = [
 class Repository:
     def __init__(self) -> None:
         self.url = os.getenv("SUPABASE_URL", "").rstrip("/")
-        self.key = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
+        self.key = os.getenv("SUPABASE_SECRET_KEY", "")
         self.demo_mode = os.getenv("DEMO_MODE", "true").lower() == "true"
         self.demo_requests: list[dict] = []
 
@@ -54,7 +54,6 @@ class Repository:
     def _headers(self, prefer: str | None = None) -> dict[str, str]:
         headers = {
             "apikey": self.key,
-            "Authorization": f"Bearer {self.key}",
             "Content-Type": "application/json",
         }
         if prefer:
