@@ -29,6 +29,11 @@ create table if not exists public.visit_requests (
 alter table public.visitors enable row level security;
 alter table public.visit_requests enable row level security;
 
+-- The backend uses the server-only service role through Supabase's Data API.
+-- Client roles receive no automatic access to these tables.
+grant select on table public.visitors to service_role;
+grant select, insert, update, delete on table public.visit_requests to service_role;
+
 insert into public.visitors (id, name, hospital, languages, interests, hourly_rate, rating, verified)
 values
   ('11111111-1111-4111-8111-111111111111', 'יוני כהן', 'שיבא תל השומר', array['עברית', 'אנגלית'], array['שיחה', 'מוזיקה'], 65, 4.9, true),
