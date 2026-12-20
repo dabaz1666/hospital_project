@@ -69,7 +69,7 @@ class Repository:
         params = {"select": "*", "order": "rating.desc"}
         if hospital:
             params["hospital"] = f"ilike.*{hospital}*"
-        async with httpx.AsyncClient(timeout=10) as client:
+        async with httpx.AsyncClient(timeout=10, trust_env=False) as client:
             response = await client.get(
                 f"{self.url}/rest/v1/visitors",
                 headers=self._headers(),
@@ -82,7 +82,7 @@ class Repository:
         if not self.uses_supabase:
             return self.demo_requests
 
-        async with httpx.AsyncClient(timeout=10) as client:
+        async with httpx.AsyncClient(timeout=10, trust_env=False) as client:
             response = await client.get(
                 f"{self.url}/rest/v1/visit_requests",
                 headers=self._headers(),
@@ -100,7 +100,7 @@ class Repository:
             self.demo_requests.insert(0, payload)
             return payload
 
-        async with httpx.AsyncClient(timeout=10) as client:
+        async with httpx.AsyncClient(timeout=10, trust_env=False) as client:
             response = await client.post(
                 f"{self.url}/rest/v1/visit_requests",
                 headers=self._headers("return=representation"),
