@@ -17,6 +17,60 @@ The browser calls `/api`. Nginx forwards those requests to FastAPI, and FastAPI 
 2. Install Git and choose VS Code or another team IDE.
 3. Create a shared Supabase project for the team.
 
+## Set up every team member's workspace
+
+A complete workspace means that every teammate has the repository, editor, Docker environment, private configuration, and permissions required to run and update VisitMe on their own computer.
+
+### Project owner checklist
+
+1. Invite every teammate to `dabaz1666/hospital_project` on GitHub with write access.
+2. Add every teammate to the `hospital visitme` project in Azure DevOps.
+3. Invite the teammates who need database access to the Supabase project. Each teammate should obtain the project URL and secret key directly from Supabase. Do not send the secret key in ordinary chat or email.
+
+### Teammate setup
+
+Each teammate performs these steps on their own computer:
+
+1. Install and start Docker Desktop.
+2. Install Git and VS Code.
+3. Clone the repository and enter its directory:
+
+```bash
+git clone https://github.com/dabaz1666/hospital_project.git
+cd hospital_project
+```
+
+4. Create the private environment file:
+
+```bash
+cp .env.example .env
+```
+
+5. Add the shared Supabase project URL and their server-side secret key to `.env`:
+
+```dotenv
+SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+SUPABASE_SECRET_KEY=sb_secret_YOUR_SERVER_ONLY_KEY
+DEMO_MODE=false
+```
+
+6. Build and run the whole project:
+
+```bash
+docker compose up --build
+```
+
+7. Verify the workspace:
+
+```bash
+curl http://localhost:8000/api/health
+curl http://localhost:8000/api/visitors
+```
+
+Then open <http://localhost:3000>. A working workspace shows the visitors loaded from Supabase and can submit a visit request.
+
+The `.env` file is private to each computer and must never be committed. The shared source code and Docker configuration are stored in GitHub; Supabase stores the shared data.
+
 ## First run in demo mode
 
 ```bash
@@ -36,7 +90,7 @@ docker compose down
 
 1. In Supabase, open the SQL Editor.
 2. Run `supabase/schema.sql`.
-3. Open Project Settings, then API, and copy the project URL and the server-side service-role key.
+3. Open Project Settings, then API Keys, and copy the project URL and server-side secret key.
 4. Create `.env` from `.env.example` and set:
 
 ```dotenv
