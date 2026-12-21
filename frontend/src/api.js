@@ -37,3 +37,7 @@ export const registerUser = (payload) =>
 
 export const getSession = () => request("/api/auth/session");
 export const logoutUser = () => request("/api/auth/logout", { method: "POST" });
+
+export const loadProfile = (kind, signal) => request(`/api/me/${kind}`, { signal });
+export const saveProfile = (kind, details) =>
+  request(`/api/me/${kind}`, { method: "PUT", body: JSON.stringify(details) });

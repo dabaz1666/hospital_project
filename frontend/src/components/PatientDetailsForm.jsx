@@ -8,9 +8,10 @@ const INITIAL_DETAILS = {
   preferredLanguage: "",
 };
 
-export function PatientDetailsForm({ onSave }) {
-  const [details, setDetails] = useState(INITIAL_DETAILS);
+export function PatientDetailsForm({ initial, onSave }) {
+  const [details, setDetails] = useState(initial ?? INITIAL_DETAILS);
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
   const updateField = (field, value) => {
@@ -19,7 +20,7 @@ export function PatientDetailsForm({ onSave }) {
     setSaved(false);
   };
 
-  const submit = (event) => {
+  const submit = async (event) => {
     event.preventDefault();
     setError("");
 
@@ -48,22 +49,31 @@ export function PatientDetailsForm({ onSave }) {
       return;
     }
 
-    onSave?.(details);
-    setSaved(true);
+    setSaving(true);
+    setSaved(false);
+    try {
+      await onSave(details);
+      setSaved(true);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <form className="profile-form" onSubmit={submit} noValidate>
+      <fieldset className="profile-fields" disabled={saving}>
       <div className="profile-form-heading">
         <div>
           <p className="eyebrow">פרטי המטופל</p>
           <h2>מידע שיאפשר להתאים את הביקור</h2>
         </div>
-        <span className="draft-badge">טיוטה מקומית</span>
+        <span className="draft-badge">החשבון שלי</span>
       </div>
 
       <p className="privacy-note">
-        הפרטים מיועדים לתיאום הביקור בלבד. בשלב זה הם נשמרים זמנית במסך ואינם נשלחים לשרת.
+        הפרטים מיועדים לתיאום הביקור בלבד. הם יישמרו בחשבון שלך.
       </p>
 
       <div className="form-grid">
@@ -131,10 +141,12 @@ export function PatientDetailsForm({ onSave }) {
         </label>
       </div>
 
+      {saving && <p role="status">שומר…</p>}
       {error && <p className="error" role="alert">{error}</p>}
-      {saved && <p className="success" role="status">פרטי המטופל נשמרו זמנית במסך. החיבור לשרת יבוצע במשימה 120.</p>}
+      {saved && <p className="success" role="status">פרטי המטופל נשמרו בהצלחה.</p>}
 
       <button className="profile-submit" type="submit">שמירת פרטי המטופל</button>
+      </fieldset>
     </form>
   );
 }

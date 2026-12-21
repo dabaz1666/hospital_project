@@ -129,3 +129,22 @@ footer { padding-block: 30px; color: #64748b; background: white; text-align: cen
   .availability-grid { grid-template-columns: repeat(2, 1fr); }
 }
 
+.profile-fields { border: 0; margin: 0; padding: 0; min-width: 0; }
+
+.review-badge, .review-notice { background: #fff5da; color: #783b07; }
+.review-badge { width: fit-content; border-radius: 999px; padding: 6px 12px; font-size: .9rem; font-weight: 700; }
+.review-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 20px;
+  padding: 16px;
+  border: 1px solid #edbf62;
+  border-inline-start: 5px solid #ba6108;
+  border-radius: 12px;
+  line-height: 1.5;
+  scroll-margin-block: 20px;
+}
+.review-notice svg { flex: none; color: #9b4d05; }
+.review-notice strong { font-size: 1.125rem; }
+.review-notice p { margin: 4px 0 0; }
