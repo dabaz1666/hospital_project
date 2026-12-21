@@ -83,6 +83,7 @@ class VisitPrivacy(unittest.TestCase):
         self.assertEqual(self.book().status_code, 403)
 
     def test_unlinked_and_expired_visits_cannot_be_confirmed(self):
+        self.client.put("/api/me/patient", json=self.profile).raise_for_status()
         expired = self.book(visit_date="2001-01-01").json()["id"]
         unlinked = self.book(visitor_id=SAMPLE_VISITORS[1]["id"]).json()["id"]
         self.act("admin")
@@ -109,3 +110,18 @@ class VisitPrivacy(unittest.TestCase):
         self.client.put("/api/me/patient", json=dict(self.profile, hospital="Other")).raise_for_status()
         self.act("visitor", self.link)
         self.assertEqual(self.client.get(path + "/patient").status_code, 404)
+
+    def test_approval_follows_room_edits_but_never_another_patient(self):
+        self.client.put("/api/me/patient", json=self.profile).raise_for_status()
+        path = self.url + "/" + self.book().json()["id"]
+        self.act("admin")
+        self.client.post(path + "/confirm").raise_for_status()
+        for name, status in (("Private", 200), ("Other", 404), ("Private", 404)):
+            self.act("patient", self.owner)
+            edited = dict(self.profile, patientName=name, room="27")
+            self.client.put("/api/me/patient", json=edited).raise_for_status()
+            self.act("visitor", self.link)
+            response = self.client.get(path + "/patient")
+            self.assertEqual(response.status_code, status)
+            if status == 200:
+                self.assertEqual(response.json()["room"], "27")

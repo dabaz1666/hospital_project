@@ -17,7 +17,7 @@ sql <<'SQL'
 insert into auth.users values ('00000000-0000-0000-0000-000000000001'), ('00000000-0000-0000-0000-000000000002');
 update public.visitors set account_id='00000000-0000-0000-0000-000000000002' where id='11111111-1111-4111-8111-111111111111';
 insert into public.account_profiles(owner_id,kind,details)
-values ('00000000-0000-0000-0000-000000000001','patient','{"hospital":"Test","room":"203"}');
+values ('00000000-0000-0000-0000-000000000001','patient','{"patientName":"First","hospital":"Test","room":"203"}');
 SQL
 insert="insert into public.visit_requests(patient_id,visitor_id,requester_name,phone,hospital,visit_date,start_time,duration_hours)
 values ('00000000-0000-0000-0000-000000000001','11111111-1111-4111-8111-111111111111','Test','000000000','Test'"
@@ -46,8 +46,14 @@ begin
   if not exists(select from public.confirm_visit(visit)) then raise exception 'approval failed'; end if;
   if exists(select from public.visit_patient(visit,gen_random_uuid())) then raise exception 'wrong viewer'; end if;
   if (select v->>'room' from public.visit_patient(visit,viewer) v) is distinct from '203' then raise exception 'missing room'; end if;
-  update public.visit_requests set status='cancelled' where id=visit;
+  update public.account_profiles set details=details || '{"room":"305"}';
+  if (select v->>'room' from public.visit_patient(visit,viewer) v) is distinct from '305' then raise exception 'room change'; end if;
+  update public.visit_requests set status='cancelled'  where id=visit;
   if exists(select from public.visit_patient(visit,viewer)) then raise exception 'cancelled'; end if;
+  select id into visit from public.visit_requests where start_time='01:00';
+  if not exists(select from public.confirm_visit(visit)) then raise exception 'second approval'; end if;
+  update public.account_profiles set details=details || '{"patientName":"Second"}';
+  if exists(select from public.visit_patient(visit,viewer)) then raise exception 'different patient'; end if;
 end $$;
 SQL
 echo 'Concurrency, adjacency and medical data access checks passed.'

@@ -64,6 +64,7 @@ class Repository:
         self.url = os.getenv("SUPABASE_URL", "").rstrip("/")
         self.key = os.getenv("SUPABASE_SECRET_KEY", "")
         self.demo_mode = os.getenv("DEMO_MODE", "true").lower() == "true"
+        self.demo_episodes = {}
         self.demo_links = {}
         self.demo_lock = Lock()
         self.demo_requests: list[dict] = []
@@ -143,6 +144,9 @@ class Repository:
                         left, right = interval(other)
                         if start < right and left < end:
                             raise SlotConflict
+                profile = self.demo_profiles.get((owner, "patient"), {}).get("details")
+                if profile and profile["hospital"] == row["hospital"]:
+                    row["episode_id"] = self.demo_episodes[owner]
                 row["id"] = str(uuid4())
                 self.demo_requests.insert(0, row)
                 return row
@@ -153,13 +157,16 @@ class Repository:
     def _demo_visit(self, visit):
         return next((r for r in self.demo_requests if r["id"] == visit), None)
 
+    def _same_episode(self, row):
+        return bool(row.get("episode_id") and row["episode_id"] == self.demo_episodes.get(row["patient_id"]))
+
     async def confirm_visit(self, visit):
         if self.demo_mode:
             with self.demo_lock:
                 row = self._demo_visit(visit)
                 if row and row["status"] == "pending" and active(row):
                     account = self.demo_links.get(row["visitor_id"])
-                    if account and account != row["patient_id"]:
+                    if account and account != row["patient_id"] and self._same_episode(row):
                         row.update(status="confirmed", approved_account_id=account)
                         return visit
                 return None
@@ -188,7 +195,7 @@ class Repository:
                 if (row and row["status"] == "confirmed" and active(row)
                         and row.get("approved_account_id") == viewer == self.demo_links.get(row["visitor_id"])):
                     details = self.demo_profiles.get((row["patient_id"], "patient"), {}).get("details")
-                    if details and details["hospital"] == row["hospital"]:
+                    if details and self._same_episode(row) and details["hospital"] == row["hospital"]:
                         return details
                 return None
         rows = await self._visit_api("POST", "rpc/visit_patient", data={"visit": visit, "viewer": viewer})
@@ -197,16 +204,21 @@ class Repository:
     async def account_profile(self, owner: str, kind: str, details: dict | None = None) -> dict:
         empty = {"details": None, "review_required": False}
         if self.demo_mode:
-            key = (owner, kind)
-            row = self.demo_profiles.get(key, empty)
-            if details is not None:
-                previous = row["details"]
-                changed = kind == "visitor" and previous is not None and any(
-                    previous[field] != details[field] for field in ("age", "gender")
-                )
-                row = {"details": details, "review_required": row["review_required"] or changed}
-                self.demo_profiles[key] = row
-            return row
+            with self.demo_lock:
+                key = (owner, kind)
+                row = self.demo_profiles.get(key, empty)
+                if details is not None:
+                    previous = row["details"]
+                    if kind == "patient" and (not previous or any(
+                        previous[field] != details[field] for field in ("patientName", "hospital")
+                    )):
+                        self.demo_episodes[owner] = str(uuid4())
+                    changed = kind == "visitor" and previous is not None and any(
+                        previous[field] != details[field] for field in ("age", "gender")
+                    )
+                    row = {"details": details, "review_required": row["review_required"] or changed}
+                    self.demo_profiles[key] = row
+                return row
 
         if not self.uses_supabase:
             raise httpx.HTTPError("Missing Supabase settings")

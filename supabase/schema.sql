@@ -95,6 +95,35 @@ begin
   end if;
 end $$;
 
+-- A family account may be reused for another patient. Keep the identifier private.
+alter table public.account_profiles add column if not exists episode_id uuid not null default gen_random_uuid();
+alter table public.visit_requests add column if not exists episode_id uuid;
+create or replace function public.rotate_episode() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if new.kind='patient' and (old.details->>'patientName' is distinct from new.details->>'patientName'
+      or old.details->>'hospital' is distinct from new.details->>'hospital') then
+    new.episode_id := gen_random_uuid();
+  else
+    new.episode_id := old.episode_id;
+  end if;
+  return new;
+end;
+$$;
+create or replace trigger rotate_episode before update on public.account_profiles
+for each row execute function public.rotate_episode();
+
+create or replace function public.bind_episode() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  select p.episode_id into new.episode_id from public.account_profiles p
+  where p.owner_id=new.patient_id and p.kind='patient' and p.details->>'hospital'=new.hospital;
+  return new;
+end;
+$$;
+create or replace trigger bind_episode before insert on public.visit_requests
+for each row execute function public.bind_episode();
+
 -- Snapshot the verified directory link at approval, never from client input.
 create or replace function public.confirm_visit(visit uuid)
 returns setof uuid language sql security invoker set search_path = '' as $$
@@ -103,6 +132,8 @@ returns setof uuid language sql security invoker set search_path = '' as $$
   where r.id=visit and r.status='pending' and r.patient_id is not null
     and r.visitor_id=v.id and v.verified and v.account_id is not null
     and r.patient_id<>v.account_id
+    and exists(select from public.account_profiles p where p.owner_id=r.patient_id
+               and p.kind='patient' and p.episode_id=r.episode_id)
     and r.visit_date+r.start_time+r.duration_hours*interval '1 hour' > timezone('Asia/Jerusalem',now())
   returning r.id;
 $$;
@@ -111,7 +142,7 @@ $$;
 create or replace function public.visit_patient(visit uuid, viewer uuid)
 returns setof jsonb language sql stable security invoker set search_path = '' as $$
   select p.details from public.visit_requests r
-  join public.account_profiles p on p.owner_id=r.patient_id and p.kind='patient'
+  join public.account_profiles p on p.owner_id=r.patient_id and p.kind='patient' and p.episode_id=r.episode_id
   join public.visitors v on v.id=r.visitor_id
   where r.id=visit and r.status='confirmed' and v.verified and p.details->>'hospital'=r.hospital
     and v.account_id=viewer and r.approved_account_id=viewer
