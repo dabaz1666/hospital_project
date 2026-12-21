@@ -49,3 +49,24 @@ async def create_visit_request(request: VisitRequestCreate):
     except HTTPError as error:
         raise HTTPException(status_code=502, detail="Database request failed") from error
 
+from pydantic import BaseModel
+
+class LoginPayload(BaseModel):
+    email: str
+    password: str
+    role: str
+
+class RegisterPayload(BaseModel):
+    full_name: str
+    email: str
+    password: str
+    role: str
+    department: str | None = None
+
+@app.post("/api/auth/login")
+def login(payload: LoginPayload):
+    return {"message": "Login successful", "user": payload.dict()}
+
+@app.post("/api/auth/register")
+def register(payload: RegisterPayload):
+    return {"message": "Register successful", "user": payload.dict()}

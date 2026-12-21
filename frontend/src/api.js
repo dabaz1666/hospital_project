@@ -23,3 +23,14 @@ export const createVisitRequest = (payload) =>
     body: JSON.stringify(payload),
   });
 
+export const loginUser = (payload) =>
+  request("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+
+export const registerUser = (payload) =>
+  request("/api/auth/register", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
