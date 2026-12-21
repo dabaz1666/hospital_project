@@ -198,3 +198,9 @@ A trusted operator must verify the directory identity and set the unique `visito
 Schedule times use local hospital wall time in Israel. Pending and confirmed requests reserve half-open intervals, including across midnight. Adjacent visits are allowed. Concurrent overlaps return HTTP 409. Cancellation releases the slot. Profile details and weekly availability are written in one upsert. No client-side availability check is required for enforcing exclusivity.
 
 Run `sh supabase/tests/122_isolated.sh` with Docker for an isolated PostgreSQL 16 concurrency and access test. It runs on synthetic records without project credentials. Use `python -m unittest` in backend for role and validation checks.
+
+## Medical privacy regression checks (AB#123)
+
+From the backend directory run `python -m unittest -v test_visit_privacy test_visits`. Synthetic Auth and PostgREST responses exercise the API role checks, identity forwarding, restricted schedule fields, error handling and cache headers. The demo suite checks booking and profile changes.
+
+From the repository root run `sh supabase/tests/122_isolated.sh`. This also runs `123_privacy.sql` in the disposable database. It checks direct client permissions, revocation, account reassignment and the exact end of the visit in Israel local time. Do not run the SQL fixtures on a shared database.
