@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { getSession, logoutUser } from "./api";
+import { useState, useEffect } from "react";
 import AuthScreens from "./AuthScreens";
 import { PatientDetailsForm } from "./components/PatientDetailsForm";
 import { VisitorProfileForm } from "./components/VisitorProfileForm";
@@ -23,6 +24,19 @@ export default function App() {
     setActiveView(defaultViewForRole(role));
   };
 
+  const [checking, setChecking] = useState(true);
+  useEffect(() => {
+    let active = true;
+    getSession()
+      .then((data) => {
+        if (active && data.user) handleAuthSuccess(data);
+      })
+      .catch(() => { if (active) setAuthData(null); })
+      .finally(() => { if (active) setChecking(false); });
+    return () => { active = false; };
+  }, []);
+
+  if (checking) return <main dir="rtl">בודק התחברות…</main>;
   if (!authData) {
     return <AuthScreens onAuthSuccess={handleAuthSuccess} />;
   }
@@ -69,7 +83,13 @@ export default function App() {
             <button
               className="nav-button"
               type="button"
-              onClick={() => {
+              onClick={async () => {
+                try {
+                  await logoutUser();
+                } catch {
+                  window.alert("היציאה נכשלה. נסו שוב.");
+                  return;
+                }
                 setAuthData(null);
                 setActiveView("visitor-profile");
               }}

@@ -1,47 +1,116 @@
-import hashlib
-import secrets
-from typing import Any
+import os
+from uuid import uuid4
+
+import httpx
+
+from .schemas import VisitRequestCreate
 
 
-def _hash_password(password: str, salt: str | None = None) -> str:
-    salt = salt or secrets.token_hex(16)
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 100_000).hex()
-    return f"{salt}${digest}"
+SAMPLE_VISITORS = [
+    {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "name": "יוני כהן",
+        "hospital": "שיבא תל השומר",
+        "languages": ["עברית", "אנגלית"],
+        "interests": ["שיחה", "מוזיקה"],
+        "hourly_rate": 65,
+        "rating": 4.9,
+        "verified": True,
+    },
+    {
+        "id": "22222222-2222-4222-8222-222222222222",
+        "name": "נועה לוי",
+        "hospital": "איכילוב",
+        "languages": ["עברית", "רוסית"],
+        "interests": ["קריאה", "שחמט"],
+        "hourly_rate": 70,
+        "rating": 4.8,
+        "verified": True,
+    },
+    {
+        "id": "33333333-3333-4333-8333-333333333333",
+        "name": "אדם מזרחי",
+        "hospital": "הדסה עין כרם",
+        "languages": ["עברית", "ערבית"],
+        "interests": ["שיחה", "ספורט"],
+        "hourly_rate": 60,
+        "rating": 4.7,
+        "verified": True,
+    },
+]
 
 
-def _verify_password(password: str, stored_hash: str) -> bool:
-    if "$" not in stored_hash:
-        return False
-    salt, expected_digest = stored_hash.split("$", 1)
-    actual_digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 100_000).hex()
-    return secrets.compare_digest(actual_digest, expected_digest)
+class Repository:
+    def __init__(self) -> None:
+        self.url = os.getenv("SUPABASE_URL", "").rstrip("/")
+        self.key = os.getenv("SUPABASE_SECRET_KEY", "")
+        self.demo_mode = os.getenv("DEMO_MODE", "true").lower() == "true"
+        self.demo_requests: list[dict] = []
 
+    @property
+    def uses_supabase(self) -> bool:
+        return not self.demo_mode and bool(self.url and self.key)
 
-# החלף את המילון הזמני הזה בקריאות לבסיס הנתונים / Supabase לפי המבנה הקיים אצלך
-_USERS_BY_EMAIL: dict[str, dict[str, Any]] = {}
+    def _headers(self, prefer: str | None = None) -> dict[str, str]:
+        headers = {
+            "apikey": self.key,
+            "Content-Type": "application/json",
+        }
+        if prefer:
+            headers["Prefer"] = prefer
+        return headers
 
+    async def list_visitors(self, hospital: str | None = None) -> list[dict]:
+        if not self.demo_mode and not self.uses_supabase:
+            raise httpx.HTTPError("Missing Supabase settings")
+        if self.demo_mode:
+            if not hospital:
+                return SAMPLE_VISITORS
+            return [item for item in SAMPLE_VISITORS if hospital in item["hospital"]]
 
-def get_user_by_email(email: str) -> dict[str, Any] | None:
-    return _USERS_BY_EMAIL.get(email.strip().lower())
+        params = {"select": "*", "order": "rating.desc"}
+        if hospital:
+            params["hospital"] = f"ilike.*{hospital}*"
+        async with httpx.AsyncClient(timeout=10, trust_env=False) as client:
+            response = await client.get(
+                f"{self.url}/rest/v1/visitors",
+                headers=self._headers(),
+                params=params,
+            )
+            response.raise_for_status()
+            return response.json()
 
+    async def list_visit_requests(self) -> list[dict]:
+        if not self.demo_mode and not self.uses_supabase:
+            raise httpx.HTTPError("Missing Supabase settings")
+        if self.demo_mode:
+            return self.demo_requests
 
-def create_user(email: str, password: str, full_name: str, role: str) -> dict[str, Any]:
-    normalized_email = email.strip().lower()
-    user = {
-        "id": secrets.token_hex(8),
-        "email": normalized_email,
-        "full_name": full_name.strip(),
-        "role": role,
-        "password_hash": _hash_password(password),
-    }
-    _USERS_BY_EMAIL[normalized_email] = user
-    return {k: v for k, v in user.items() if k != "password_hash"}
+        async with httpx.AsyncClient(timeout=10, trust_env=False) as client:
+            response = await client.get(
+                f"{self.url}/rest/v1/visit_requests",
+                headers=self._headers(),
+                params={"select": "*", "order": "created_at.desc"},
+            )
+            response.raise_for_status()
+            return response.json()
 
+    async def create_visit_request(self, request: VisitRequestCreate) -> dict:
+        payload = request.model_dump(mode="json")
+        payload["status"] = "pending"
 
-def authenticate_user(email: str, password: str) -> dict[str, Any] | None:
-    user = get_user_by_email(email)
-    if not user:
-        return None
-    if not _verify_password(password, user["password_hash"]):
-        return None
-    return {k: v for k, v in user.items() if k != "password_hash"}
+        if not self.demo_mode and not self.uses_supabase:
+            raise httpx.HTTPError("Missing Supabase settings")
+        if self.demo_mode:
+            payload["id"] = str(uuid4())
+            self.demo_requests.insert(0, payload)
+            return payload
+
+        async with httpx.AsyncClient(timeout=10, trust_env=False) as client:
+            response = await client.post(
+                f"{self.url}/rest/v1/visit_requests",
+                headers=self._headers("return=representation"),
+                json=payload,
+            )
+            response.raise_for_status()
+            return response.json()[0]

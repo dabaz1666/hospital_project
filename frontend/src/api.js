@@ -6,7 +6,7 @@ async function request(path, options = {}) {
 
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
-    throw new Error(body.detail || "הבקשה נכשלה. נסו שוב.");
+    throw new Error(typeof body.detail === "string" ? body.detail : "הבקשה נכשלה. נסו שוב.");
   }
 
   return response.json();
@@ -34,3 +34,6 @@ export const registerUser = (payload) =>
     method: "POST",
     body: JSON.stringify(payload),
   });
+
+export const getSession = () => request("/api/auth/session");
+export const logoutUser = () => request("/api/auth/logout", { method: "POST" });

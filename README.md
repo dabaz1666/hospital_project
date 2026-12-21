@@ -9,7 +9,7 @@ VisitMe connects hospitalized patients and their families with verified paid com
 - `supabase`: SQL schema and seed data for the shared cloud database.
 - `docker-compose.yml`: runs the frontend and backend together.
 
-The browser calls `/api`. Nginx forwards those requests to FastAPI, and FastAPI accesses Supabase. When Supabase credentials are not configured, the project starts in demo mode with temporary in-memory data.
+The browser calls `/api`. Nginx forwards those requests to FastAPI, and FastAPI accesses Supabase. When DEMO_MODE=true, the project starts in demo mode with temporary in-memory data.
 
 ## Prerequisites
 
@@ -103,18 +103,26 @@ DEMO_MODE=false
 
 The secret key is used only by the backend. Never place it in frontend code and never commit `.env`.
 
-## Initial end-to-end flow
+## Sign-in and visit requests
 
-The home screen reads companions from `GET /api/visitors`. A user can choose a companion and submit a visit request to `POST /api/visit-requests`; the backend writes the request to Supabase. `GET /api/visit-requests` returns the saved requests.
+Register as a visitor or patient. If email confirmation is enabled, follow the email link and return to the login page. Supabase Auth stores the account. The browser receives an HttpOnly cookie valid until the access token expires. Sign in again after expiry. Set COOKIE_SECURE=true for HTTPS deployments. Demo mode uses temporary accounts and requests cleared on backend restart.
+
+The profile screen follows the account role. Only a trusted administrator should set app_metadata.role to admin in Supabase. Public registration cannot grant admin access. Visit creation requires a session and reading all requests requires administrator access.
+
+Run backend tests with `cd backend && python -m unittest -v` after installing the backend requirements. The tests use demo data and mocked Auth responses.
 
 ## API endpoints
 
 | Method | Path | Purpose |
 | --- | --- | --- |
+| `POST` | `/api/auth/register` | Register a visitor or patient |
+| `POST` | `/api/auth/login` | Sign in with email and password |
+| `GET` | `/api/auth/session` | Check current user |
+| `POST` | `/api/auth/logout` | Clear session |
 | `GET` | `/api/health` | Verify API and configuration status |
 | `GET` | `/api/visitors?hospital=...` | Read available companions |
-| `GET` | `/api/visit-requests` | Read visit requests |
-| `POST` | `/api/visit-requests` | Create a visit request |
+| `GET` | `/api/visit-requests` | Read visit requests (admin) |
+| `POST` | `/api/visit-requests` | Create a visit request (signed in) |
 
 Interactive API documentation is available at <http://localhost:8000/docs>.
 
