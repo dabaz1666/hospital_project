@@ -107,7 +107,7 @@ The secret key is used only by the backend. Never place it in frontend code and 
 
 Register as a visitor or patient. If email confirmation is enabled, follow the email link and return to the login page. Supabase Auth stores the account. The browser receives an HttpOnly cookie valid until the access token expires. Sign in again after expiry. Set COOKIE_SECURE=true for HTTPS deployments. Demo mode uses temporary accounts and requests cleared on backend restart.
 
-The profile screen follows the account role. Only a trusted administrator should set app_metadata.role to admin in Supabase. Public registration cannot grant admin access. Visit creation requires a session and reading all requests requires administrator access.
+The profile screen follows the account role. Only a trusted administrator should set app_metadata.role to admin in Supabase. Public registration cannot grant admin access. Only patient accounts can request visits. Administrators see schedule summaries without clinical or contact fields.
 
 Run backend tests with `cd backend && python -m unittest -v` after installing the backend requirements. The tests use demo data and mocked Auth responses.
 
@@ -131,8 +131,12 @@ GET returns `details: null` for a new profile. PUT replaces the complete form. C
 | `POST` | `/api/auth/logout` | Clear session |
 | `GET` | `/api/health` | Verify API and configuration status |
 | `GET` | `/api/visitors?hospital=...` | Read available companions |
-| `GET` | `/api/visit-requests` | Read visit requests (admin) |
-| `POST` | `/api/visit-requests` | Create a visit request (signed in) |
+| `GET` | `/api/visit-requests` | Read redacted schedule (admin) |
+| `POST` | `/api/visit-requests` | Create a request (patient), return schedule summary |
+| `GET` | `/api/visit-requests/mine` | Own requests or assigned confirmed visits |
+| `POST` | `/api/visit-requests/{id}/confirm` | Confirm pending request (admin) |
+| `POST` | `/api/visit-requests/{id}/cancel` | Cancel pending or confirmed request (owner or admin) |
+| `GET` | `/api/visit-requests/{id}/patient` | Read matching patient details (approved visitor only) |
 
 Interactive API documentation is available at <http://localhost:8000/docs>.
 
@@ -184,3 +188,13 @@ For a manual check, use separate test accounts and fictional data in a test envi
 3. Save a visitor profile. Change availability and the rate, reload, and verify both changes without a new review warning.
 4. Change age or gender. Check that the review warning appears beside Save and persists after signing in again.
 5. After loading a saved form, simulate an offline connection and edit a field. Verify that the form keeps the edit and shows an error. Reconnect, retry and reload to confirm the change.
+
+## Visit privacy and scheduling (AB#122)
+
+Existing installations should apply `supabase/migrations/122_visit_privacy.sql` before deploying the updated backend to all instances. The shared project already has the migration. New installations use `supabase/schema.sql`. Existing overlaps cause the migration to roll back. Resolve them with the account owners before retrying.
+
+A trusted operator must verify the directory identity and set the unique `visitors.account_id` to the matching Auth UUID. Never infer it from a name, email or phone. Sample visitors and legacy requests remain unlinked. The API derives the patient ID from the login. Save a patient profile with a matching hospital before booking. Confirmation requires that profile and a linked, verified visitor. A change of patient name or hospital requires a new booking, even if the name is later restored. A room edit stays visible under the existing approval. Cancel obsolete bookings to release their slots. Visitors can only read the current patient profile for a confirmed visit at the matching hospital until the visit ends. Cancellation, removing verification or changing the directory link blocks access. Patients use their own profile endpoint. Registration no longer copies department into Auth metadata. Existing Auth metadata is unchanged.
+
+Schedule times use local hospital wall time in Israel. Pending and confirmed requests reserve half-open intervals, including across midnight. Adjacent visits are allowed. Concurrent overlaps return HTTP 409. Cancellation releases the slot. Profile details and weekly availability are written in one upsert. No client-side availability check is required for enforcing exclusivity.
+
+Run `sh supabase/tests/122_isolated.sh` with Docker for an isolated PostgreSQL 16 concurrency and access test. It runs on synthetic records without project credentials. Use `python -m unittest` in backend for role and validation checks.
