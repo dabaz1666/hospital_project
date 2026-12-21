@@ -160,3 +160,27 @@ The team must fill these roles before the first sprint:
 
 The Scrum Master documents daily scrums and retrospectives. The Product Owner documents sprint planning, the sprint goal, sprint backlog, and sprint review.
 
+
+## Profile regression tests (AB#121)
+
+Run the following from the project root with Python 3.12 and Node 20 or later. Use a Python virtual environment for the backend.
+
+```sh
+cd backend
+python -m pip install -r requirements.txt
+python -m unittest -v
+cd ../frontend
+npm ci
+npm test
+npm run build
+```
+
+The backend suite exercises the API with in-memory accounts and checks outgoing Supabase requests with a mock HTTP transport. The frontend suite renders both forms in jsdom with simulated API responses. Neither suite needs a Supabase key or writes patient data to a live database.
+
+For a manual check, use separate test accounts and fictional data in a test environment.
+
+1. Save a patient record. Edit the room, sign out and back in, and check that the new room and original language are present.
+2. Sign in as another patient. Verify that the first patient's details are absent.
+3. Save a visitor profile. Change availability and the rate, reload, and verify both changes without a new review warning.
+4. Change age or gender. Check that the review warning appears beside Save and persists after signing in again.
+5. After loading a saved form, simulate an offline connection and edit a field. Verify that the form keeps the edit and shows an error. Reconnect, retry and reload to confirm the change.
