@@ -4,7 +4,6 @@ import { loginUser, registerUser } from "./api";
 const ROLES = [
   { value: "visitor", label: "מבקר" },
   { value: "patient", label: "מאושפז" },
-  { value: "admin", label: "מנהל מערכת" },
 ];
 
 export default function AuthScreens({ onAuthSuccess }) {
@@ -36,10 +35,10 @@ export default function AuthScreens({ onAuthSuccess }) {
     try {
       const payload =
         mode === "login"
-          ? { email, password, role }
+          ? { email: email.trim(), password }
           : {
               full_name: fullName,
-              email,
+              email: email.trim(),
               password,
               role,
               ...(role === "patient" ? { department } : {}),
@@ -50,14 +49,13 @@ export default function AuthScreens({ onAuthSuccess }) {
           ? await loginUser(payload)
           : await registerUser(payload);
 
-      setSuccessMsg(
-        mode === "login"
-          ? `התחברת בהצלחה כ${ROLES.find((r) => r.value === role)?.label || role}`
-          : "ההרשמה הושלמה בהצלחה!"
-      );
-      if (onAuthSuccess) {
-        onAuthSuccess(data);
+      if (data.confirmation_required) {
+        setMode("login");
+        setPassword("");
+        setSuccessMsg("בדקו את תיבת המייל ואשרו את הכתובת לפני ההתחברות. אם כבר נרשמתם, אפשר להתחבר.");
+        return;
       }
+      onAuthSuccess(data);
     } catch (err) {
       setError(err.message || "אירעה שגיאה בעת הפעולה.");
     } finally {
@@ -87,6 +85,7 @@ export default function AuthScreens({ onAuthSuccess }) {
       <h2>{mode === "login" ? "התחברות למערכת" : "הרשמה למערכת"}</h2>
 
       <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        {mode === "register" && (
         <label>
           תפקיד:
           <select
@@ -101,6 +100,7 @@ export default function AuthScreens({ onAuthSuccess }) {
             ))}
           </select>
         </label>
+        )}
 
         {mode === "register" && (
           <label>
@@ -140,6 +140,8 @@ export default function AuthScreens({ onAuthSuccess }) {
           סיסמה:
           <input
             type="password"
+            minLength={mode === "register" ? 6 : 1}
+            autoComplete={mode === "register" ? "new-password" : "current-password"}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             style={{ width: "100%", padding: 8, marginTop: 4 }}
