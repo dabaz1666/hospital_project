@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AvailabilitySelector, INITIAL_AVAILABILITY } from "./AvailabilitySelector";
 
 const LANGUAGE_OPTIONS = ["עברית", "אנגלית", "ערבית", "רוסית", "צרפתית"];
@@ -15,11 +15,19 @@ const INITIAL_PROFILE = {
   availability: INITIAL_AVAILABILITY,
 };
 
-export function VisitorProfileForm({ initial, onSave }) {
+export function VisitorProfileForm({ initial, onSave, reviewRequired }) {
   const [profile, setProfile] = useState(initial ?? INITIAL_PROFILE);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+
+  const reviewNotice = useRef(null);
+
+  useEffect(() => {
+    if (saved && reviewRequired) {
+      reviewNotice.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [saved, reviewRequired]);
 
   const updateField = (field, value) => {
     setProfile((current) => ({ ...current, [field]: value }));
@@ -107,7 +115,11 @@ export function VisitorProfileForm({ initial, onSave }) {
           <p className="eyebrow">פרופיל מבקר</p>
           <h2>פרטים שיעזרו למשפחה לבחור נכון</h2>
         </div>
-        <span className="draft-badge">החשבון שלי</span>
+        {reviewRequired ? (
+          <span className="review-badge">נדרש אישור מחדש</span>
+        ) : (
+          <span className="draft-badge">החשבון שלי</span>
+        )}
       </div>
 
       <div className="form-grid">
@@ -216,7 +228,19 @@ export function VisitorProfileForm({ initial, onSave }) {
 
       {saving && <p role="status">שומר…</p>}
       {error && <p className="error" role="alert">{error}</p>}
-      {saved && <p className="success" role="status">הפרופיל נשמר בהצלחה.</p>}
+      {reviewRequired ? (
+        <div className="review-notice" ref={reviewNotice} role="status" aria-atomic="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M12 7v6M12 17h.01" />
+          </svg>
+          <div>
+            <strong>נדרש אישור מחדש של שירות הלקוחות</strong>
+            <p>{saved && "השינויים נשמרו. "}שינוי בגיל או במגדר מחייב אישור מחדש של הפרופיל.</p>
+          </div>
+        </div>
+      ) : saved && <p className="success" role="status">הפרופיל נשמר בהצלחה.</p>}
 
       <button className="profile-submit" type="submit">שמירת פרופיל מבקר</button>
       </fieldset>

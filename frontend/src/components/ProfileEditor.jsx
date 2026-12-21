@@ -32,9 +32,10 @@ export function ProfileEditor({ kind }) {
     interests: record.details.interests.join(", "),
   };
   return (
-    <>
-      {record.review_required && <p role="status">פרטי הזיהוי השתנו ונדרש אישור מחדש של שירות הלקוחות.</p>}
-      <VisitorProfileForm initial={initial} onSave={save} />
-    </>
+    <VisitorProfileForm
+      initial={initial}
+      onSave={save}
+      reviewRequired={record.review_required}
+    />
   );
 }
