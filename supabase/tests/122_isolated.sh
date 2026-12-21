@@ -34,18 +34,41 @@ echo "$conflict" | grep -q no_overlapping_visits
 wait "$first"
 sql -c "$insert,'2099-01-02','01:00',1)"
 sql <<'SQL'
+-- AB#123: use the same synthetic records and a separate transaction for each
+-- permission change so the original booking remains available to later tests.
+do $$
+declare
+  client_role text;
+begin
+  foreach client_role in array array['anon','authenticated'] loop
+    if has_table_privilege(client_role,'public.account_profiles','SELECT,INSERT,UPDATE,DELETE')
+      or has_table_privilege(client_role,'public.visit_requests','SELECT,INSERT,UPDATE,DELETE')
+      or has_function_privilege(client_role,'public.visit_patient(uuid,uuid)','EXECUTE')
+      or has_function_privilege(client_role,'public.confirm_visit(uuid)','EXECUTE')
+    then raise exception 'direct access granted to %',client_role; end if;
+  end loop;
+end $$;
 set role service_role;
 do $$
 declare
   viewer uuid := '00000000-0000-0000-0000-000000000002';
   visit uuid := (select id from public.visit_requests where start_time='23:00');
 begin
-  if has_function_privilege('authenticated','public.visit_patient(uuid,uuid)','EXECUTE')
-    or has_table_privilege('anon','public.visit_requests','SELECT') then raise exception 'public access'; end if;
   if exists(select from public.visit_patient(visit,viewer)) then raise exception 'pending'; end if;
   if not exists(select from public.confirm_visit(visit)) then raise exception 'approval failed'; end if;
   if exists(select from public.visit_patient(visit,gen_random_uuid())) then raise exception 'wrong viewer'; end if;
   if (select v->>'room' from public.visit_patient(visit,viewer) v) is distinct from '203' then raise exception 'missing room'; end if;
+end $$;
+reset role;
+SQL
+sql < supabase/tests/123_privacy.sql
+sql <<'SQL'
+set role service_role;
+do $$
+declare
+  viewer uuid := '00000000-0000-0000-0000-000000000002';
+  visit uuid := (select id from public.visit_requests where start_time='23:00');
+begin
   update public.account_profiles set details=details || '{"room":"305"}';
   if (select v->>'room' from public.visit_patient(visit,viewer) v) is distinct from '305' then raise exception 'room change'; end if;
   update public.visit_requests set status='cancelled'  where id=visit;
