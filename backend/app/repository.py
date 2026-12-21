@@ -1,9 +1,28 @@
+from datetime import datetime, timedelta
+from threading import Lock
+from zoneinfo import ZoneInfo
 import os
 from uuid import uuid4
 
 import httpx
 
 from .schemas import VisitRequestCreate
+
+
+SUMMARY = "id,visitor_id,visit_date,start_time,duration_hours,status"
+
+
+class SlotConflict(Exception):
+    pass
+
+
+def interval(row):
+    start = datetime.fromisoformat(row["visit_date"] + "T" + row["start_time"])
+    return start, start + timedelta(hours=row["duration_hours"])
+
+
+def active(row):
+    return interval(row)[1] > datetime.now(ZoneInfo("Asia/Jerusalem")).replace(tzinfo=None)
 
 
 SAMPLE_VISITORS = [
@@ -45,6 +64,8 @@ class Repository:
         self.url = os.getenv("SUPABASE_URL", "").rstrip("/")
         self.key = os.getenv("SUPABASE_SECRET_KEY", "")
         self.demo_mode = os.getenv("DEMO_MODE", "true").lower() == "true"
+        self.demo_links = {}
+        self.demo_lock = Lock()
         self.demo_requests: list[dict] = []
         self.demo_profiles: dict[tuple[str, str], dict] = {}
 
@@ -69,7 +90,7 @@ class Repository:
                 return SAMPLE_VISITORS
             return [item for item in SAMPLE_VISITORS if hospital in item["hospital"]]
 
-        params = {"select": "*", "order": "rating.desc"}
+        params = {"select": "id,name,hospital,languages,interests,hourly_rate,rating,verified", "order": "rating.desc"}
         if hospital:
             params["hospital"] = f"ilike.*{hospital}*"
         async with httpx.AsyncClient(timeout=10, trust_env=False) as client:
@@ -81,40 +102,97 @@ class Repository:
             response.raise_for_status()
             return response.json()
 
-    async def list_visit_requests(self) -> list[dict]:
-        if not self.demo_mode and not self.uses_supabase:
+    async def _visit_api(self, method, path="visit_requests", *, params=None, data=None, prefer=None):
+        if not self.uses_supabase:
             raise httpx.HTTPError("Missing Supabase settings")
-        if self.demo_mode:
-            return self.demo_requests
-
         async with httpx.AsyncClient(timeout=10, trust_env=False) as client:
-            response = await client.get(
-                f"{self.url}/rest/v1/visit_requests",
-                headers=self._headers(),
-                params={"select": "*", "order": "created_at.desc"},
-            )
-            response.raise_for_status()
-            return response.json()
+            result = await client.request(method, f"{self.url}/rest/v1/{path}",
+                                          headers=self._headers(prefer), params=params, json=data)
+            if result.status_code in (400, 409):
+                code = result.json().get("code")
+                if code == "23P01":
+                    raise SlotConflict
+                if code == "23503":
+                    return []
+            result.raise_for_status()
+            return result.json()
 
-    async def create_visit_request(self, request: VisitRequestCreate) -> dict:
-        payload = request.model_dump(mode="json")
-        payload["status"] = "pending"
-
-        if not self.demo_mode and not self.uses_supabase:
-            raise httpx.HTTPError("Missing Supabase settings")
+    async def list_visit_requests(self, user=None):
+        filters = {}
+        if user:
+            if user["role"] == "patient":
+                filters["patient_id"] = user["id"]
+            else:
+                filters.update(approved_account_id=user["id"], status="confirmed")
         if self.demo_mode:
-            payload["id"] = str(uuid4())
-            self.demo_requests.insert(0, payload)
-            return payload
+            return [r for r in self.demo_requests if all(r.get(k) == v for k, v in filters.items())]
+        return await self._visit_api("GET", params={
+            "select": SUMMARY, "order": "created_at.desc",
+            **{k: f"eq.{v}" for k, v in filters.items()},
+        })
 
-        async with httpx.AsyncClient(timeout=10, trust_env=False) as client:
-            response = await client.post(
-                f"{self.url}/rest/v1/visit_requests",
-                headers=self._headers("return=representation"),
-                json=payload,
-            )
-            response.raise_for_status()
-            return response.json()[0]
+    async def create_visit_request(self, request: VisitRequestCreate, owner: str):
+        row = dict(request.model_dump(mode="json"), patient_id=owner, status="pending")
+        if self.demo_mode:
+            if not any(v["id"] == row["visitor_id"] for v in SAMPLE_VISITORS):
+                return None
+            start, end = interval(row)
+            with self.demo_lock:
+                for other in self.demo_requests:
+                    if other["visitor_id"] == row["visitor_id"] and other["status"] in ("pending", "confirmed"):
+                        left, right = interval(other)
+                        if start < right and left < end:
+                            raise SlotConflict
+                row["id"] = str(uuid4())
+                self.demo_requests.insert(0, row)
+                return row
+        rows = await self._visit_api("POST", data=row, params={"select": SUMMARY},
+                                     prefer="return=representation")
+        return rows[0] if rows else None
+
+    def _demo_visit(self, visit):
+        return next((r for r in self.demo_requests if r["id"] == visit), None)
+
+    async def confirm_visit(self, visit):
+        if self.demo_mode:
+            with self.demo_lock:
+                row = self._demo_visit(visit)
+                if row and row["status"] == "pending" and active(row):
+                    account = self.demo_links.get(row["visitor_id"])
+                    if account and account != row["patient_id"]:
+                        row.update(status="confirmed", approved_account_id=account)
+                        return visit
+                return None
+        rows = await self._visit_api("POST", "rpc/confirm_visit", data={"visit": visit})
+        return rows[0] if rows else None
+
+    async def cancel_visit(self, visit, owner):
+        if self.demo_mode:
+            with self.demo_lock:
+                row = self._demo_visit(visit)
+                if row and row["status"] in ("pending", "confirmed") and (owner is None or row["patient_id"] == owner):
+                    row["status"] = "cancelled"
+                    return visit
+                return None
+        params = {"id": f"eq.{visit}", "status": "in.(pending,confirmed)", "select": "id"}
+        if owner is not None:
+            params["patient_id"] = f"eq.{owner}"
+        rows = await self._visit_api("PATCH", params=params, data={"status": "cancelled"},
+                                     prefer="return=representation")
+        return rows[0] if rows else None
+
+    async def visit_patient(self, visit, viewer):
+        if self.demo_mode:
+            with self.demo_lock:
+                row = self._demo_visit(visit)
+                if (row and row["status"] == "confirmed" and active(row)
+                        and row.get("approved_account_id") == viewer == self.demo_links.get(row["visitor_id"])):
+                    details = self.demo_profiles.get((row["patient_id"], "patient"), {}).get("details")
+                    if details and details["hospital"] == row["hospital"]:
+                        return details
+                return None
+        rows = await self._visit_api("POST", "rpc/visit_patient", data={"visit": visit, "viewer": viewer})
+        return rows[0] if rows else None
 
     async def account_profile(self, owner: str, kind: str, details: dict | None = None) -> dict:
         empty = {"details": None, "review_required": False}

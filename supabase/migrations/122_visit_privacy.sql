@@ -1,0 +1,54 @@
+begin;
+create extension if not exists btree_gist;
+create extension if not exists pg_trgm;
+set local search_path = public, extensions, pg_catalog;
+create index if not exists visitors_hospital_search on public.visitors using gin (hospital gin_trgm_ops);
+alter table public.visitors add column if not exists account_id uuid unique references auth.users(id) on delete set null;
+alter table public.visit_requests
+  add column if not exists patient_id uuid references auth.users(id) on delete set null,
+  add column if not exists approved_account_id uuid references auth.users(id) on delete set null;
+
+-- Existing bookings remain unassigned. Never infer identity from names or phone numbers.
+alter table public.visit_requests enable row level security;
+revoke all on public.visit_requests, public.visitors from public, anon, authenticated;
+create index if not exists visits_by_patient on public.visit_requests(patient_id, created_at desc);
+create index if not exists visits_by_account on public.visit_requests(approved_account_id, status);
+create index if not exists visitor_rating on public.visitors(rating desc);
+
+-- Hospital-local, half-open intervals. An overlap aborts the entire write.
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conrelid='public.visit_requests'::regclass
+                 and conname='no_overlapping_visits') then
+    alter table public.visit_requests add constraint no_overlapping_visits
+      exclude using gist (visitor_id with =,
+        tsrange(visit_date + start_time, visit_date + start_time + duration_hours * interval '1 hour', '[)') with &&)
+      where (status in ('pending','confirmed'));
+  end if;
+end $$;
+
+-- Snapshot the verified directory link at approval, never from client input.
+create or replace function public.confirm_visit(visit uuid)
+returns setof uuid language sql security invoker set search_path = '' as $$
+  update public.visit_requests r set status='confirmed', approved_account_id=v.account_id
+  from public.visitors v
+  where r.id=visit and r.status='pending' and r.patient_id is not null
+    and r.visitor_id=v.id and v.verified and v.account_id is not null
+    and r.patient_id<>v.account_id
+    and r.visit_date+r.start_time+r.duration_hours*interval '1 hour' > timezone('Asia/Jerusalem',now())
+  returning r.id;
+$$;
+
+-- Resolve authorization and data in the same snapshot. Never return notes or phone.
+create or replace function public.visit_patient(visit uuid, viewer uuid)
+returns setof jsonb language sql stable security invoker set search_path = '' as $$
+  select p.details from public.visit_requests r
+  join public.account_profiles p on p.owner_id=r.patient_id and p.kind='patient'
+  join public.visitors v on v.id=r.visitor_id
+  where r.id=visit and r.status='confirmed' and v.verified and p.details->>'hospital'=r.hospital
+    and v.account_id=viewer and r.approved_account_id=viewer
+    and r.visit_date+r.start_time+r.duration_hours*interval '1 hour' > timezone('Asia/Jerusalem',now());
+$$;
+revoke all on function public.visit_patient(uuid,uuid), public.confirm_visit(uuid) from public, anon, authenticated;
+grant execute on function public.visit_patient(uuid,uuid), public.confirm_visit(uuid) to service_role;
+commit;

@@ -12,7 +12,6 @@ export default function AuthScreens({ onAuthSuccess }) {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [department, setDepartment] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
@@ -41,7 +40,6 @@ export default function AuthScreens({ onAuthSuccess }) {
               email: email.trim(),
               password,
               role,
-              ...(role === "patient" ? { department } : {}),
             };
 
       const data =
@@ -109,18 +107,6 @@ export default function AuthScreens({ onAuthSuccess }) {
               type="text"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              style={{ width: "100%", padding: 8, marginTop: 4 }}
-            />
-          </label>
-        )}
-
-        {mode === "register" && role === "patient" && (
-          <label>
-            מחלקה (אופציונלי):
-            <input
-              type="text"
-              value={department}
-              onChange={(e) => setDepartment(e.target.value)}
               style={{ width: "100%", padding: 8, marginTop: 4 }}
             />
           </label>
