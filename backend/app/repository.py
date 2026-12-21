@@ -46,6 +46,7 @@ class Repository:
         self.key = os.getenv("SUPABASE_SECRET_KEY", "")
         self.demo_mode = os.getenv("DEMO_MODE", "true").lower() == "true"
         self.demo_requests: list[dict] = []
+        self.demo_profiles: dict[tuple[str, str], dict] = {}
 
     @property
     def uses_supabase(self) -> bool:
@@ -114,3 +115,38 @@ class Repository:
             )
             response.raise_for_status()
             return response.json()[0]
+
+    async def account_profile(self, owner: str, kind: str, details: dict | None = None) -> dict:
+        empty = {"details": None, "review_required": False}
+        if self.demo_mode:
+            key = (owner, kind)
+            row = self.demo_profiles.get(key, empty)
+            if details is not None:
+                previous = row["details"]
+                changed = kind == "visitor" and previous is not None and any(
+                    previous[field] != details[field] for field in ("age", "gender")
+                )
+                row = {"details": details, "review_required": row["review_required"] or changed}
+                self.demo_profiles[key] = row
+            return row
+
+        if not self.uses_supabase:
+            raise httpx.HTTPError("Missing Supabase settings")
+        url = f"{self.url}/rest/v1/account_profiles"
+        params = {"select": "details,review_required"}
+        async with httpx.AsyncClient(timeout=10, trust_env=False) as client:
+            if details is None:
+                result = await client.get(url, headers=self._headers(), params={
+                    **params, "owner_id": f"eq.{owner}", "kind": f"eq.{kind}",
+                })
+            else:
+                result = await client.post(
+                    url, params={**params, "on_conflict": "owner_id,kind"},
+                    headers=self._headers("resolution=merge-duplicates,return=representation"),
+                    json={"owner_id": owner, "kind": kind, "details": details},
+                )
+            result.raise_for_status()
+            rows = result.json()
+            if not rows and details is not None:
+                raise httpx.HTTPError("No saved profile returned")
+            return rows[0] if rows else empty

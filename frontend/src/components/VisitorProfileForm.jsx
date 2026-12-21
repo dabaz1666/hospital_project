@@ -15,9 +15,10 @@ const INITIAL_PROFILE = {
   availability: INITIAL_AVAILABILITY,
 };
 
-export function VisitorProfileForm({ onSave }) {
-  const [profile, setProfile] = useState(INITIAL_PROFILE);
+export function VisitorProfileForm({ initial, onSave }) {
+  const [profile, setProfile] = useState(initial ?? INITIAL_PROFILE);
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
   const updateField = (field, value) => {
@@ -37,7 +38,7 @@ export function VisitorProfileForm({ onSave }) {
     setSaved(false);
   };
 
-  const submit = (event) => {
+  const submit = async (event) => {
     event.preventDefault();
     setError("");
 
@@ -86,18 +87,27 @@ export function VisitorProfileForm({ onSave }) {
         .filter(Boolean),
     };
 
-    onSave?.(normalizedProfile);
-    setSaved(true);
+    setSaving(true);
+    setSaved(false);
+    try {
+      await onSave(normalizedProfile);
+      setSaved(true);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <form className="profile-form" onSubmit={submit} noValidate>
+      <fieldset className="profile-fields" disabled={saving}>
       <div className="profile-form-heading">
         <div>
           <p className="eyebrow">פרופיל מבקר</p>
           <h2>פרטים שיעזרו למשפחה לבחור נכון</h2>
         </div>
-        <span className="draft-badge">טיוטה מקומית</span>
+        <span className="draft-badge">החשבון שלי</span>
       </div>
 
       <div className="form-grid">
@@ -204,10 +214,12 @@ export function VisitorProfileForm({ onSave }) {
         onChange={(availability) => updateField("availability", availability)}
       />
 
+      {saving && <p role="status">שומר…</p>}
       {error && <p className="error" role="alert">{error}</p>}
-      {saved && <p className="success" role="status">הפרופיל נשמר זמנית במסך. החיבור לשרת יבוצע במשימה 120.</p>}
+      {saved && <p className="success" role="status">הפרופיל נשמר בהצלחה.</p>}
 
       <button className="profile-submit" type="submit">שמירת פרופיל מבקר</button>
+      </fieldset>
     </form>
   );
 }

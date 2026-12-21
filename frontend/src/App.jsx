@@ -1,8 +1,7 @@
 import { getSession, logoutUser } from "./api";
 import { useState, useEffect } from "react";
 import AuthScreens from "./AuthScreens";
-import { PatientDetailsForm } from "./components/PatientDetailsForm";
-import { VisitorProfileForm } from "./components/VisitorProfileForm";
+import { ProfileEditor } from "./components/ProfileEditor";
 
 const ROLE_LABELS = {
   visitor: "מבקר",
@@ -111,7 +110,7 @@ export default function App() {
       </header>
 
       <section className="shell profile-workspace" aria-label="ניהול פרופיל">
-        {activeView === "visitor-profile" ? <VisitorProfileForm /> : <PatientDetailsForm />}
+        <ProfileEditor key={activeView} kind={activeView === "visitor-profile" ? "visitor" : "patient"} />
       </section>
 
       <footer>

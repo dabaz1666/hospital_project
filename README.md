@@ -111,10 +111,20 @@ The profile screen follows the account role. Only a trusted administrator should
 
 Run backend tests with `cd backend && python -m unittest -v` after installing the backend requirements. The tests use demo data and mocked Auth responses.
 
+## Personal profiles (AB#120)
+
+For existing installations, run `supabase/migrations/120_profiles.sql` in the Supabase SQL editor before starting the updated API. Fresh installations already include the migration in `supabase/schema.sql`.
+
+Each account has at most one record per profile type. The API takes ownership from the authenticated session. Visitors edit their own visitor profile and patients edit their own patient details. Administrators can use either form for their own account only. The public visitor directory is separate. Direct access to account profiles is disabled for browser roles.
+
+GET returns `details: null` for a new profile. PUT replaces the complete form. Changing a saved visitor's age or gender flags the profile for customer service review. Further edits keep the flag until staff clear it through a trusted administrative process. This feature does not publish profiles or provide a staff review screen. Demo data lasts until the API restarts.
+
 ## API endpoints
 
 | Method | Path | Purpose |
 | --- | --- | --- |
+| `GET`, `PUT` | `/api/me/visitor` | Load or save visitor details and weekly availability |
+| `GET`, `PUT` | `/api/me/patient` | Load or save patient details |
 | `POST` | `/api/auth/register` | Register a visitor or patient |
 | `POST` | `/api/auth/login` | Sign in with email and password |
 | `GET` | `/api/auth/session` | Check current user |
