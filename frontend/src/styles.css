@@ -128,4 +128,41 @@ footer { padding-block: 30px; color: #64748b; background: white; text-align: cen
   .profile-tabs { display: grid; grid-template-columns: 1fr 1fr; }
   .availability-grid { grid-template-columns: repeat(2, 1fr); }
 }
+.visitor-filter-section {
+  margin-top: 24px;
+  margin-bottom: 32px;
+}
 
+.filter-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.filter-form input {
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  min-width: 200px;
+}
+
+.visitor-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.visitor-list li {
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+}
+
+.error-text {
+  color: #dc2626;
+}
+```[cite: 10]

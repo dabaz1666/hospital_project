@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import AuthScreens from "./AuthScreens";
 import { PatientDetailsForm } from "./components/PatientDetailsForm";
 import { VisitorProfileForm } from "./components/VisitorProfileForm";
+import { VisitorFilterSection } from "./components/VisitorFilterSection";
 
 const ROLE_LABELS = {
   visitor: "מבקר",
@@ -31,9 +32,15 @@ export default function App() {
       .then((data) => {
         if (active && data.user) handleAuthSuccess(data);
       })
-      .catch(() => { if (active) setAuthData(null); })
-      .finally(() => { if (active) setChecking(false); });
-    return () => { active = false; };
+      .catch(() => {
+        if (active) setAuthData(null);
+      })
+      .finally(() => {
+        if (active) setChecking(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   if (checking) return <main dir="rtl">בודק התחברות…</main>;
@@ -113,6 +120,8 @@ export default function App() {
       <section className="shell profile-workspace" aria-label="ניהול פרופיל">
         {activeView === "visitor-profile" ? <VisitorProfileForm /> : <PatientDetailsForm />}
       </section>
+
+      <VisitorFilterSection />
 
       <footer>
         <div className="shell">VisitMe · ניהול פרופיל</div>
