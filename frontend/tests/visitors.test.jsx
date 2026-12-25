@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "../src/App";
 import { VisitorsList } from "../src/components/VisitorsList";
@@ -134,15 +134,15 @@ test("displays only verified visitors and allowlisted public fields", async () =
 
   const { container } = render(<VisitorsList />);
 
-  expect(await screen.findByRole("heading", { level: 3, name: AUTHORIZED_VISITOR.name })).toBeTruthy();
-  expect(screen.getByText(AUTHORIZED_VISITOR.hospital)).toBeTruthy();
-  expect(screen.getByText("★ 4.9")).toBeTruthy();
-  expect(screen.getByText("עברית")).toBeTruthy();
-  expect(screen.getByText("אנגלית")).toBeTruthy();
-  expect(screen.getByText("שיחה")).toBeTruthy();
-  expect(screen.getByText("מוזיקה")).toBeTruthy();
-  expect(screen.getByText(/₪65/)).toBeTruthy();
-  expect(screen.getByText("מבקר מאומת")).toBeTruthy();
+  const card = (await screen.findByRole("heading", { level: 3, name: AUTHORIZED_VISITOR.name })).closest("article");
+  expect(within(card).getByText(AUTHORIZED_VISITOR.hospital)).toBeTruthy();
+  expect(within(card).getByText("★ 4.9")).toBeTruthy();
+  expect(within(card).getByText("עברית")).toBeTruthy();
+  expect(within(card).getByText("אנגלית")).toBeTruthy();
+  expect(within(card).getByText("שיחה")).toBeTruthy();
+  expect(within(card).getByText("מוזיקה")).toBeTruthy();
+  expect(within(card).getByText(/₪65/)).toBeTruthy();
+  expect(within(card).getByText("מבקר מאומת")).toBeTruthy();
 
   expect(screen.queryByText("מבקר לא מאומת")).toBeNull();
   for (const forbidden of [
@@ -157,7 +157,7 @@ test("displays only verified visitors and allowlisted public fields", async () =
   }
 });
 
-test("shows clear empty messages and supports hospital filter and reset", async () => {
+test("shows clear empty messages and supports multi-field filters, sort, and reset", async () => {
   const api = vi
     .fn()
     .mockResolvedValueOnce(reply([]))
@@ -171,14 +171,27 @@ test("shows clear empty messages and supports hospital filter and reset", async 
   expect(await screen.findByText("אין כרגע מבקרים זמינים להצגה.")).toBeTruthy();
 
   await user.type(screen.getByLabelText("סינון לפי בית חולים"), "סורוקה");
+  await user.selectOptions(screen.getByLabelText("שפה"), "רוסית");
+  await user.type(screen.getByLabelText("תחום עניין"), "שחמט");
+  await user.type(screen.getByLabelText("תעריף מרבי לשעה (₪)"), "75");
+  await user.selectOptions(screen.getByLabelText("דירוג מינימלי"), "4.5");
+  await user.selectOptions(screen.getByLabelText("מיון"), "rate_asc");
   await user.click(screen.getByRole("button", { name: "חיפוש מבקר" }));
 
-  expect(await screen.findByText("לא נמצאו מבקרים בבית החולים שבחרתם.")).toBeTruthy();
-  expect(api.mock.calls[1][0]).toBe(`/api/visitors?hospital=${encodeURIComponent("סורוקה")}`);
+  expect(await screen.findByText("לא נמצאו מבקרים התואמים לסינון שבחרתם.")).toBeTruthy();
+  const calledUrl = new URL(api.mock.calls[1][0], "http://localhost");
+  expect(calledUrl.pathname).toBe("/api/visitors");
+  expect(calledUrl.searchParams.get("hospital")).toBe("סורוקה");
+  expect(calledUrl.searchParams.get("language")).toBe("רוסית");
+  expect(calledUrl.searchParams.get("interest")).toBe("שחמט");
+  expect(calledUrl.searchParams.get("max_rate")).toBe("75");
+  expect(calledUrl.searchParams.get("min_rating")).toBe("4.5");
+  expect(calledUrl.searchParams.get("sort")).toBe("rate_asc");
 
   await user.click(screen.getByRole("button", { name: "ניקוי סינון" }));
   expect(await screen.findByRole("heading", { level: 3, name: SECOND_VISITOR.name })).toBeTruthy();
   expect(api.mock.calls[2][0]).toBe("/api/visitors");
+  expect(screen.getByText("נמצא מבקר אחד")).toBeTruthy();
 });
 
 test("shows loading state, handles API errors, and retries cleanly", async () => {
