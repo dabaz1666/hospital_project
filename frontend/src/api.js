@@ -14,9 +14,23 @@ async function request(path, options = {}) {
   return response.json();
 }
 
-export const getVisitors = (hospital = "") => {
-  const query = hospital ? `?hospital=${encodeURIComponent(hospital)}` : "";
-  return request(`/api/visitors${query}`);
+export const getVisitors = (filters = "", signal) => {
+  const params = new URLSearchParams();
+  if (typeof filters === "string") {
+    if (filters) params.set("hospital", filters);
+  } else if (filters && typeof filters === "object") {
+    for (const key of ["hospital", "language", "interest", "max_rate", "min_rating"]) {
+      const value = filters[key];
+      if (value !== undefined && value !== null && String(value).trim() !== "") {
+        params.set(key, String(value).trim());
+      }
+    }
+    if (filters.sort && filters.sort !== "rating_desc") {
+      params.set("sort", filters.sort);
+    }
+  }
+  const query = params.toString();
+  return request(`/api/visitors${query ? `?${query}` : ""}`, { signal });
 };
 
 export const createVisitRequest = (payload) =>
@@ -43,9 +57,7 @@ export const registerUser = (payload) =>
   const query = params.toString() ? `?${params.toString()}` : "";
   return request(`/api/visitors${query}`);
 };
-export const getSession = () => request("/session");
 
-export const logoutUser = () =>
-  request("/logout", {
-    method: "POST",
-  });
+export const loadProfile = (kind, signal) => request(`/api/me/${kind}`, { signal });
+export const saveProfile = (kind, details) =>
+  request(`/api/me/${kind}`, { method: "PUT", body: JSON.stringify(details) });
