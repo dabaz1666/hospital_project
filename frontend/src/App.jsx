@@ -2,11 +2,36 @@ import { getSession, logoutUser } from "./api";
 import { useState, useEffect } from "react";
 import AuthScreens from "./AuthScreens";
 import { ProfileEditor } from "./components/ProfileEditor";
+import { VisitorsList } from "./components/VisitorsList";
 
 const ROLE_LABELS = {
   visitor: "מבקר",
   patient: "מאושפז או בן משפחה",
   admin: "מנהל מערכת",
+};
+
+const VIEW_CONTENT = {
+  "visitor-profile": {
+    eyebrow: "הפרופיל שלי",
+    title: "ניהול פרופיל מבקר",
+    description: "עדכנו פרטים וזמינות כדי שמשפחות יוכלו למצוא התאמה מדויקת.",
+    workspaceLabel: "ניהול פרופיל",
+    footer: "VisitMe · ניהול פרופיל",
+  },
+  "patient-details": {
+    eyebrow: "הפרופיל שלי",
+    title: "ניהול פרטי המטופל",
+    description: "רכזו את פרטי האשפוז והעדפות השפה לצורך תיאום הביקור.",
+    workspaceLabel: "ניהול פרופיל",
+    footer: "VisitMe · ניהול פרופיל",
+  },
+  "visitors-list": {
+    eyebrow: "מבקרים מאומתים",
+    title: "רשימת מבקרים",
+    description: "צפו במבקרים המאומתים הזמינים לפי בית חולים, שפות ותחומי עניין.",
+    workspaceLabel: "רשימת מבקרים",
+    footer: "VisitMe · רשימת מבקרים",
+  },
 };
 
 function defaultViewForRole(role) {
@@ -44,6 +69,12 @@ export default function App() {
   const role = user.role ?? "visitor";
   const canViewVisitorProfile = role === "visitor" || role === "admin";
   const canViewPatientDetails = role === "patient" || role === "admin";
+  const canViewVisitorsList = role === "patient" || role === "admin";
+  const effectiveView =
+    activeView === "visitors-list" && !canViewVisitorsList
+      ? defaultViewForRole(role)
+      : activeView;
+  const viewContent = VIEW_CONTENT[effectiveView];
 
   return (
     <main>
@@ -61,7 +92,7 @@ export default function App() {
 
             {canViewVisitorProfile && (
               <button
-                className={activeView === "visitor-profile" ? "nav-button active" : "nav-button"}
+                className={effectiveView === "visitor-profile" ? "nav-button active" : "nav-button"}
                 type="button"
                 onClick={() => setActiveView("visitor-profile")}
               >
@@ -71,11 +102,21 @@ export default function App() {
 
             {canViewPatientDetails && (
               <button
-                className={activeView === "patient-details" ? "nav-button active" : "nav-button"}
+                className={effectiveView === "patient-details" ? "nav-button active" : "nav-button"}
                 type="button"
                 onClick={() => setActiveView("patient-details")}
               >
                 פרטי מטופל
+              </button>
+            )}
+
+            {canViewVisitorsList && (
+              <button
+                className={effectiveView === "visitors-list" ? "nav-button active" : "nav-button"}
+                type="button"
+                onClick={() => setActiveView("visitors-list")}
+              >
+                רשימת מבקרים
               </button>
             )}
 
@@ -99,22 +140,22 @@ export default function App() {
         </nav>
 
         <section className="profile-hero shell" id="top">
-          <p className="eyebrow">הפרופיל שלי</p>
-          <h1>{activeView === "visitor-profile" ? "ניהול פרופיל מבקר" : "ניהול פרטי המטופל"}</h1>
-          <p>
-            {activeView === "visitor-profile"
-              ? "עדכנו פרטים וזמינות כדי שמשפחות יוכלו למצוא התאמה מדויקת."
-              : "רכזו את פרטי האשפוז והעדפות השפה לצורך תיאום הביקור."}
-          </p>
+          <p className="eyebrow">{viewContent.eyebrow}</p>
+          <h1>{viewContent.title}</h1>
+          <p>{viewContent.description}</p>
         </section>
       </header>
 
-      <section className="shell profile-workspace" aria-label="ניהול פרופיל">
-        <ProfileEditor key={activeView} kind={activeView === "visitor-profile" ? "visitor" : "patient"} />
+      <section className="shell profile-workspace" aria-label={viewContent.workspaceLabel}>
+        {effectiveView === "visitors-list" && canViewVisitorsList ? (
+          <VisitorsList />
+        ) : (
+          <ProfileEditor key={effectiveView} kind={effectiveView === "visitor-profile" ? "visitor" : "patient"} />
+        )}
       </section>
 
       <footer>
-        <div className="shell">VisitMe · ניהול פרופיל</div>
+        <div className="shell">{viewContent.footer}</div>
       </footer>
     </main>
   );

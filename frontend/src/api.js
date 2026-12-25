@@ -12,9 +12,9 @@ async function request(path, options = {}) {
   return response.json();
 }
 
-export const getVisitors = (hospital = "") => {
+export const getVisitors = (hospital = "", signal) => {
   const query = hospital ? `?hospital=${encodeURIComponent(hospital)}` : "";
-  return request(`/api/visitors${query}`);
+  return request(`/api/visitors${query}`, { signal });
 };
 
 export const createVisitRequest = (payload) =>

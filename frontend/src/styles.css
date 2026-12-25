@@ -148,3 +148,22 @@ footer { padding-block: 30px; color: #64748b; background: white; text-align: cen
 .review-notice svg { flex: none; color: #9b4d05; }
 .review-notice strong { font-size: 1.125rem; }
 .review-notice p { margin: 4px 0 0; }
+
+.visitors-filter { margin-bottom: 32px; }
+.visitors-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.visitors-error button { min-height: 40px; padding: 8px 14px; white-space: nowrap; }
+.verified-badge {
+  padding: 6px 11px;
+  color: #0f766e;
+  background: #ccfbf1;
+  border-radius: 999px;
+  font-size: .82rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
