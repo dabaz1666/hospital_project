@@ -10,6 +10,50 @@ from .schemas import VisitRequestCreate
 
 
 SUMMARY = "id,visitor_id,visit_date,start_time,duration_hours,status"
+PUBLIC_VISITOR_FIELDS = (
+    "id",
+    "name",
+    "hospital",
+    "languages",
+    "interests",
+    "hourly_rate",
+    "rating",
+    "verified",
+)
+VISITOR_SELECT = ",".join(PUBLIC_VISITOR_FIELDS)
+FILTER_DELIMITERS = str.maketrans("", "", "*%,(){}\"\\")
+SORT_ORDER = {
+    "rating_desc": "rating.desc",
+    "rate_asc": "hourly_rate.asc,rating.desc",
+    "rate_desc": "hourly_rate.desc,rating.desc",
+}
+
+
+def _clean_term(value: str | None) -> tuple[str, str]:
+    raw = (value or "").strip()
+    safe = raw.translate(FILTER_DELIMITERS).strip()
+    return raw, safe
+
+
+def _sort_visitors(visitors: list[dict], sort: str) -> list[dict]:
+    if sort == "rate_asc":
+        return sorted(visitors, key=lambda v: (v["hourly_rate"], -v["rating"]))
+    if sort == "rate_desc":
+        return sorted(visitors, key=lambda v: (-v["hourly_rate"], -v["rating"]))
+    return sorted(visitors, key=lambda v: -v["rating"])
+
+
+def _public_visitors(rows: object) -> list[dict]:
+    if not isinstance(rows, list):
+        raise httpx.HTTPError("Unexpected visitors response")
+    result = []
+    for row in rows:
+        if not isinstance(row, dict) or row.get("verified") is not True:
+            continue
+        if not all(field in row for field in PUBLIC_VISITOR_FIELDS):
+            continue
+        result.append({field: row[field] for field in PUBLIC_VISITOR_FIELDS})
+    return result
 
 
 class SlotConflict(Exception):
@@ -83,17 +127,61 @@ class Repository:
             headers["Prefer"] = prefer
         return headers
 
-    async def list_visitors(self, hospital: str | None = None) -> list[dict]:
+    async def list_visitors(
+        self,
+        hospital: str | None = None,
+        *,
+        language: str | None = None,
+        interest: str | None = None,
+        max_rate: int | None = None,
+        min_rating: float | None = None,
+        sort: str = "rating_desc",
+    ) -> list[dict]:
         if not self.demo_mode and not self.uses_supabase:
             raise httpx.HTTPError("Missing Supabase settings")
-        if self.demo_mode:
-            if not hospital:
-                return SAMPLE_VISITORS
-            return [item for item in SAMPLE_VISITORS if hospital in item["hospital"]]
+        raw_hospital, safe_hospital = _clean_term(hospital)
+        raw_language, safe_language = _clean_term(language)
+        raw_interest, safe_interest = _clean_term(interest)
+        if (raw_hospital and not safe_hospital) or (raw_language and not safe_language) or (raw_interest and not safe_interest):
+            return []
+        order = SORT_ORDER.get(sort, SORT_ORDER["rating_desc"])
 
-        params = {"select": "id,name,hospital,languages,interests,hourly_rate,rating,verified", "order": "rating.desc"}
-        if hospital:
-            params["hospital"] = f"ilike.*{hospital}*"
+        if self.demo_mode:
+            visitors = _public_visitors(SAMPLE_VISITORS)
+            if safe_hospital:
+                needle = safe_hospital.lower()
+                visitors = [item for item in visitors if needle in item["hospital"].lower()]
+            if safe_language:
+                lang_needle = safe_language.lower()
+                visitors = [
+                    item for item in visitors
+                    if any(lang_needle == lang.lower() for lang in item["languages"])
+                ]
+            if max_rate is not None:
+                visitors = [item for item in visitors if item["hourly_rate"] <= max_rate]
+            if min_rating is not None:
+                visitors = [item for item in visitors if item["rating"] >= min_rating]
+            if safe_interest:
+                interest_needle = safe_interest.lower()
+                visitors = [
+                    item for item in visitors
+                    if any(interest_needle in tag.lower() for tag in item["interests"])
+                ]
+            return _sort_visitors(visitors, sort)
+
+        params = {
+            "select": VISITOR_SELECT,
+            "verified": "eq.true",
+            "order": order,
+        }
+        if safe_hospital:
+            params["hospital"] = f"ilike.*{safe_hospital}*"
+        if safe_language:
+            params["languages"] = f'cs.{{"{safe_language}"}}'
+        if max_rate is not None:
+            params["hourly_rate"] = f"lte.{max_rate}"
+        if min_rating is not None:
+            params["rating"] = f"gte.{min_rating}"
         async with httpx.AsyncClient(timeout=10, trust_env=False) as client:
             response = await client.get(
                 f"{self.url}/rest/v1/visitors",
@@ -101,7 +189,14 @@ class Repository:
                 params=params,
             )
             response.raise_for_status()
-            return response.json()
+            visitors = _public_visitors(response.json())
+        if safe_interest:
+            interest_needle = safe_interest.lower()
+            visitors = [
+                item for item in visitors
+                if any(interest_needle in str(tag).lower() for tag in item["interests"])
+            ]
+        return visitors
 
     async def _visit_api(self, method, path="visit_requests", *, params=None, data=None, prefer=None):
         if not self.uses_supabase:

@@ -1,8 +1,10 @@
 from fastapi.exceptions import RequestValidationError
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.responses import JSONResponse
-from fastapi import FastAPI, HTTPException, Query
-from .auth import router
+from typing import Literal
+
+from fastapi import Depends, FastAPI, HTTPException, Query, Response
+from .auth import current_user, router
 from .profiles import router as profiles_router
 from fastapi.middleware.cors import CORSMiddleware
 from httpx import HTTPError
@@ -40,11 +42,39 @@ async def health() -> dict[str, str]:
 
 
 @app.get("/api/visitors", response_model=list[Visitor])
-async def visitors(hospital: str | None = Query(default=None, max_length=120)):
+async def visitors(
+    response: Response,
+    hospital: str | None = Query(default=None, max_length=120),
+    language: str | None = Query(default=None, max_length=50),
+    interest: str | None = Query(default=None, max_length=100),
+    max_rate: int | None = Query(default=None, ge=0, le=1000),
+    min_rating: float | None = Query(default=None, ge=0, le=5),
+    sort: Literal["rating_desc", "rate_asc", "rate_desc"] = Query(default="rating_desc"),
+    user=Depends(current_user),
+):
+    private_headers = {"Cache-Control": "private, no-store"}
+    response.headers.update(private_headers)
+    if user["role"] not in ("patient", "admin"):
+        raise HTTPException(
+            status_code=403,
+            detail="אין הרשאה לצפות ברשימת המבקרים.",
+            headers=private_headers,
+        )
     try:
-        return await repository.list_visitors(hospital)
-    except HTTPError as error:
-        raise HTTPException(status_code=502, detail="Database request failed") from error
+        return await repository.list_visitors(
+            hospital,
+            language=language,
+            interest=interest,
+            max_rate=max_rate,
+            min_rating=min_rating,
+            sort=sort,
+        )
+    except (HTTPError, ValueError):
+        raise HTTPException(
+            status_code=502,
+            detail="שירות המבקרים אינו זמין.",
+            headers=private_headers,
+        ) from None
 
 
 @app.exception_handler(SlotConflict)

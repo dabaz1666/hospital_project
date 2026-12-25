@@ -150,6 +150,19 @@ footer { padding-block: 30px; color: #64748b; background: white; text-align: cen
 .review-notice p { margin: 4px 0 0; }
 
 .visitors-filter { margin-bottom: 32px; }
+.visitors-filters-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+.visitors-filter-actions {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.results-count { align-self: center; }
 .visitors-error {
   display: flex;
   align-items: center;
@@ -166,4 +179,12 @@ footer { padding-block: 30px; color: #64748b; background: white; text-align: cen
   font-size: .82rem;
   font-weight: 800;
   white-space: nowrap;
+}
+
+@media (max-width: 850px) {
+  .visitors-filters-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 600px) {
+  .visitors-filters-grid { grid-template-columns: 1fr; }
 }

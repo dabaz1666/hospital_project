@@ -1,6 +1,50 @@
 import { useEffect, useState } from "react";
 import { getVisitors } from "../api";
 
+const LANGUAGE_OPTIONS = ["עברית", "אנגלית", "ערבית", "רוסית", "צרפתית"];
+const RATING_OPTIONS = [
+  { value: "", label: "כל הדירוגים" },
+  { value: "4.5", label: "4.5 ומעלה" },
+  { value: "4", label: "4.0 ומעלה" },
+  { value: "3.5", label: "3.5 ומעלה" },
+  { value: "3", label: "3.0 ומעלה" },
+];
+const SORT_OPTIONS = [
+  { value: "rating_desc", label: "דירוג: מהגבוה לנמוך" },
+  { value: "rate_asc", label: "תעריף: מהנמוך לגבוה" },
+  { value: "rate_desc", label: "תעריף: מהגבוה לנמוך" },
+];
+
+const INITIAL_FILTERS = {
+  hospital: "",
+  language: "",
+  interest: "",
+  max_rate: "",
+  min_rating: "",
+  sort: "rating_desc",
+};
+
+function hasActiveFilters(filters) {
+  return Boolean(
+    filters.hospital ||
+      filters.language ||
+      filters.interest ||
+      filters.max_rate !== "" ||
+      filters.min_rating !== "" ||
+      filters.sort !== "rating_desc",
+  );
+}
+
+function hasSearchCriteria(filters) {
+  return Boolean(
+    filters.hospital ||
+      filters.language ||
+      filters.interest ||
+      filters.max_rate !== "" ||
+      filters.min_rating !== "",
+  );
+}
+
 function normalizeStringList(value) {
   if (!Array.isArray(value)) return [];
   return value.filter((item) => typeof item === "string" && item.trim().length > 0);
@@ -34,10 +78,14 @@ function toAuthorizedVisitor(item) {
   };
 }
 
+function countLabel(count) {
+  return count === 1 ? "נמצא מבקר אחד" : `נמצאו ${count} מבקרים`;
+}
+
 export function VisitorsList() {
   const [visitors, setVisitors] = useState([]);
-  const [hospitalInput, setHospitalInput] = useState("");
-  const [hospitalFilter, setHospitalFilter] = useState("");
+  const [draftFilters, setDraftFilters] = useState(INITIAL_FILTERS);
+  const [appliedFilters, setAppliedFilters] = useState(INITIAL_FILTERS);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -47,7 +95,7 @@ export function VisitorsList() {
     setLoading(true);
     setError("");
 
-    getVisitors(hospitalFilter, controller.signal)
+    getVisitors(appliedFilters, controller.signal)
       .then((data) => {
         if (controller.signal.aborted) return;
         if (!Array.isArray(data)) {
@@ -68,36 +116,142 @@ export function VisitorsList() {
       });
 
     return () => controller.abort();
-  }, [hospitalFilter, attempt]);
+  }, [appliedFilters, attempt]);
+
+  const updateFilter = (field, value) => {
+    setDraftFilters((current) => ({ ...current, [field]: value }));
+  };
 
   const handleSearch = (event) => {
     event.preventDefault();
-    const trimmed = hospitalInput.trim();
-    if (trimmed === hospitalFilter) {
+    const next = {
+      hospital: draftFilters.hospital.trim(),
+      language: draftFilters.language.trim(),
+      interest: draftFilters.interest.trim(),
+      max_rate: draftFilters.max_rate.trim(),
+      min_rating: draftFilters.min_rating.trim(),
+      sort: draftFilters.sort,
+    };
+    const unchanged =
+      next.hospital === appliedFilters.hospital &&
+      next.language === appliedFilters.language &&
+      next.interest === appliedFilters.interest &&
+      next.max_rate === appliedFilters.max_rate &&
+      next.min_rating === appliedFilters.min_rating &&
+      next.sort === appliedFilters.sort;
+    if (unchanged) {
       setAttempt((current) => current + 1);
       return;
     }
-    setHospitalFilter(trimmed);
+    setAppliedFilters(next);
   };
 
-  const clearFilter = () => {
-    setHospitalInput("");
-    setHospitalFilter("");
+  const clearFilters = () => {
+    setDraftFilters(INITIAL_FILTERS);
+    if (!hasActiveFilters(appliedFilters)) {
+      setAttempt((current) => current + 1);
+      return;
+    }
+    setAppliedFilters(INITIAL_FILTERS);
   };
+
+  const filtered = hasActiveFilters(appliedFilters);
+  const searched = hasSearchCriteria(appliedFilters);
 
   return (
     <div className="visitors-panel">
       <form className="search-card visitors-filter" onSubmit={handleSearch}>
-        <label htmlFor="visitors-hospital-filter">סינון לפי בית חולים</label>
-        <div className="search-row">
-          <input
-            id="visitors-hospital-filter"
-            value={hospitalInput}
-            onChange={(event) => setHospitalInput(event.target.value)}
-            maxLength={120}
-            placeholder="לדוגמה: איכילוב"
-          />
+        <div className="visitors-filters-grid">
+          <label htmlFor="visitors-hospital-filter">
+            סינון לפי בית חולים
+            <input
+              id="visitors-hospital-filter"
+              value={draftFilters.hospital}
+              onChange={(event) => updateFilter("hospital", event.target.value)}
+              maxLength={120}
+              placeholder="לדוגמה: איכילוב"
+            />
+          </label>
+
+          <label htmlFor="visitors-language-filter">
+            שפה
+            <select
+              id="visitors-language-filter"
+              value={draftFilters.language}
+              onChange={(event) => updateFilter("language", event.target.value)}
+            >
+              <option value="">כל השפות</option>
+              {LANGUAGE_OPTIONS.map((language) => (
+                <option key={language} value={language}>
+                  {language}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label htmlFor="visitors-interest-filter">
+            תחום עניין
+            <input
+              id="visitors-interest-filter"
+              value={draftFilters.interest}
+              onChange={(event) => updateFilter("interest", event.target.value)}
+              maxLength={100}
+              placeholder="לדוגמה: מוזיקה, שחמט"
+            />
+          </label>
+
+          <label htmlFor="visitors-max-rate-filter">
+            תעריף מרבי לשעה (₪)
+            <input
+              id="visitors-max-rate-filter"
+              type="number"
+              min="0"
+              max="1000"
+              step="1"
+              value={draftFilters.max_rate}
+              onChange={(event) => updateFilter("max_rate", event.target.value)}
+              placeholder="לדוגמה: 70"
+            />
+          </label>
+
+          <label htmlFor="visitors-min-rating-filter">
+            דירוג מינימלי
+            <select
+              id="visitors-min-rating-filter"
+              value={draftFilters.min_rating}
+              onChange={(event) => updateFilter("min_rating", event.target.value)}
+            >
+              {RATING_OPTIONS.map((option) => (
+                <option key={option.value || "all"} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label htmlFor="visitors-sort">
+            מיון
+            <select
+              id="visitors-sort"
+              value={draftFilters.sort}
+              onChange={(event) => updateFilter("sort", event.target.value)}
+            >
+              {SORT_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        <div className="visitors-filter-actions">
           <button type="submit">חיפוש מבקר</button>
+          {(filtered || hasActiveFilters(draftFilters)) && (
+            <button className="text-button" type="button" onClick={clearFilters}>
+              ניקוי סינון
+            </button>
+          )}
         </div>
       </form>
 
@@ -106,10 +260,8 @@ export function VisitorsList() {
           <p className="eyebrow">אנשים שאפשר לסמוך עליהם</p>
           <h2 id="visitors-list-title">מבקרים זמינים</h2>
         </div>
-        {hospitalFilter && (
-          <button className="text-button" type="button" onClick={clearFilter}>
-            ניקוי סינון
-          </button>
+        {!loading && !error && visitors.length > 0 && (
+          <span className="draft-badge results-count">{countLabel(visitors.length)}</span>
         )}
       </div>
 
@@ -126,8 +278,8 @@ export function VisitorsList() {
 
       {!loading && !error && visitors.length === 0 && (
         <p className="status" role="status">
-          {hospitalFilter
-            ? "לא נמצאו מבקרים בבית החולים שבחרתם."
+          {searched
+            ? "לא נמצאו מבקרים התואמים לסינון שבחרתם."
             : "אין כרגע מבקרים זמינים להצגה."}
         </p>
       )}
