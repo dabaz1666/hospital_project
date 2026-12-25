@@ -1,6 +1,9 @@
 import { getSession, logoutUser } from "./api";
 import { useState, useEffect } from "react";
 import AuthScreens from "./AuthScreens";
+import { PatientDetailsForm } from "./components/PatientDetailsForm";
+import { VisitorProfileForm } from "./components/VisitorProfileForm";
+import { VisitorFilterSection } from "./components/VisitorFilterSection";
 import { ProfileEditor } from "./components/ProfileEditor";
 import { VisitorsList } from "./components/VisitorsList";
 
@@ -55,9 +58,15 @@ export default function App() {
       .then((data) => {
         if (active && data.user) handleAuthSuccess(data);
       })
-      .catch(() => { if (active) setAuthData(null); })
-      .finally(() => { if (active) setChecking(false); });
-    return () => { active = false; };
+      .catch(() => {
+        if (active) setAuthData(null);
+      })
+      .finally(() => {
+        if (active) setChecking(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   if (checking) return <main dir="rtl">בודק התחברות…</main>;
@@ -153,6 +162,8 @@ export default function App() {
           <ProfileEditor key={effectiveView} kind={effectiveView === "visitor-profile" ? "visitor" : "patient"} />
         )}
       </section>
+
+      <VisitorFilterSection />
 
       <footer>
         <div className="shell">{viewContent.footer}</div>
