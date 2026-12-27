@@ -313,6 +313,33 @@ class Repository:
         rows = await self._visit_api("POST", "rpc/visit_patient", data={"visit": visit, "viewer": viewer})
         return rows[0] if rows else None
 
+
+    _DEFAULT_AVAILABILITY = {
+        "sunday": "unavailable",
+        "monday": "unavailable",
+        "tuesday": "unavailable",
+        "wednesday": "unavailable",
+        "thursday": "unavailable",
+        "friday": "unavailable",
+        "saturday": "unavailable",
+    }
+
+    async def get_availability(self, owner: str) -> dict[str, str]:
+        profile = await self.account_profile(owner, "visitor")
+        details = profile.get("details") or {}
+        saved = details.get("availability")
+        return {**self._DEFAULT_AVAILABILITY, **(saved if isinstance(saved, dict) else {})}
+
+    async def update_availability(self, owner: str, availability: dict[str, str]) -> dict[str, str]:
+        profile = await self.account_profile(owner, "visitor")
+        details = dict(profile.get("details") or {})
+        details["availability"] = dict(availability)
+        if not details:
+            return dict(availability)
+        saved = await self.account_profile(owner, "visitor", details)
+        result = (saved.get("details") or {}).get("availability")
+        return dict(result) if isinstance(result, dict) else dict(availability)
+
     async def account_profile(self, owner: str, kind: str, details: dict | None = None) -> dict:
         empty = {"details": None, "review_required": False}
         if self.demo_mode:

@@ -5,6 +5,7 @@ from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Response
 from .auth import current_user, router
+from .availability import router as availability_router
 from .profiles import router as profiles_router
 from fastapi.middleware.cors import CORSMiddleware
 from httpx import HTTPError
@@ -18,6 +19,7 @@ from .reviews import router as reviews_router
 app = FastAPI(title="VisitMe API", version="0.1.0")
 repository = Repository()
 app.include_router(router)
+app.include_router(availability_router)
 app.include_router(profiles_router)
 app.include_router(visits_router)
 app.include_router(reviews_router)
