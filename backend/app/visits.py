@@ -70,3 +70,9 @@ async def cancel(visit_id: UUID, account=Depends(authorize("admin", "patient")))
 async def patient(visit_id: UUID, account=Depends(authorize("visitor"))):
     repo, user = account
     return await execute(repo.visit_patient(str(visit_id), user["id"]))
+
+@router.post("/{visit_id}/complete")
+async def complete(visit_id: UUID, account=Depends(authorize("admin"))):
+    repo, _ = account
+    await execute(repo.complete_visit(str(visit_id)))
+    return {"status": "completed"}

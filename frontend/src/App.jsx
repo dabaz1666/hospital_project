@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import AuthScreens from "./AuthScreens";
 import { ProfileEditor } from "./components/ProfileEditor";
 import { VisitorsList } from "./components/VisitorsList";
+import { PatientReviews, ReviewProfile, AdminCompletion } from "./components/Reviews";
 
 const ROLE_LABELS = {
   visitor: "מבקר",
@@ -11,6 +12,20 @@ const ROLE_LABELS = {
 };
 
 const VIEW_CONTENT = {
+  reviews: {
+    eyebrow: "הביקורים שלי",
+    title: "דירוגים וביקורות",
+    description: "דרגו ביקור שהושלם וצפו בביקורות על מבקרים.",
+    workspaceLabel: "דירוגים וביקורות",
+    footer: "VisitMe · דירוגים וביקורות",
+  },
+  completion: {
+    eyebrow: "ניהול ביקורים",
+    title: "השלמת ביקורים",
+    description: "אשרו ביקורים שהתקיימו בפועל.",
+    workspaceLabel: "השלמת ביקורים",
+    footer: "VisitMe · השלמת ביקורים",
+  },
   "visitor-profile": {
     eyebrow: "הפרופיל שלי",
     title: "ניהול פרופיל מבקר",
@@ -71,7 +86,9 @@ export default function App() {
   const canViewPatientDetails = role === "patient" || role === "admin";
   const canViewVisitorsList = role === "patient" || role === "admin";
   const effectiveView =
-    activeView === "visitors-list" && !canViewVisitorsList
+    (activeView === "visitors-list" && !canViewVisitorsList) ||
+    (activeView === "reviews" && role !== "patient") ||
+    (activeView === "completion" && role !== "admin")
       ? defaultViewForRole(role)
       : activeView;
   const viewContent = VIEW_CONTENT[effectiveView];
@@ -120,6 +137,9 @@ export default function App() {
               </button>
             )}
 
+            {role === "patient" && <button className={effectiveView === "reviews" ? "nav-button active" : "nav-button"} type="button" onClick={() => setActiveView("reviews")}>דירוגים וביקורות</button>}
+            {role === "admin" && <button className={effectiveView === "completion" ? "nav-button active" : "nav-button"} type="button" onClick={() => setActiveView("completion")}>השלמת ביקורים</button>}
+
             <button
               className="nav-button"
               type="button"
@@ -149,8 +169,15 @@ export default function App() {
       <section className="shell profile-workspace" aria-label={viewContent.workspaceLabel}>
         {effectiveView === "visitors-list" && canViewVisitorsList ? (
           <VisitorsList />
+        ) : effectiveView === "reviews" && role === "patient" ? (
+          <PatientReviews />
+        ) : effectiveView === "completion" && role === "admin" ? (
+          <AdminCompletion />
         ) : (
-          <ProfileEditor key={effectiveView} kind={effectiveView === "visitor-profile" ? "visitor" : "patient"} />
+          <>
+            <ProfileEditor key={effectiveView} kind={effectiveView === "visitor-profile" ? "visitor" : "patient"} />
+            {effectiveView === "visitor-profile" && role === "visitor" && <ReviewProfile mine />}
+          </>
         )}
       </section>
 

@@ -55,3 +55,17 @@ export const logoutUser = () => request("/api/auth/logout", { method: "POST" });
 export const loadProfile = (kind, signal) => request(`/api/me/${kind}`, { signal });
 export const saveProfile = (kind, details) =>
   request(`/api/me/${kind}`, { method: "PUT", body: JSON.stringify(details) });
+
+export const getReviewableVisits = (signal) => request("/api/reviews/visits", { signal });
+export const submitVisitReview = (visitId, rating, comment) =>
+  request(`/api/reviews/visits/${encodeURIComponent(visitId)}`, {
+    method: "POST",
+    body: JSON.stringify({ rating, comment }),
+  });
+export const getVisitorReviews = (visitorId, sort, signal) =>
+  request(`/api/reviews/visitors/${encodeURIComponent(visitorId)}?sort=${encodeURIComponent(sort)}`, { signal });
+export const getMyReviews = (sort, signal) =>
+  request(`/api/reviews/mine?sort=${encodeURIComponent(sort)}`, { signal });
+export const getAdminVisits = (signal) => request("/api/visit-requests", { signal });
+export const completeVisit = (visitId) =>
+  request(`/api/visit-requests/${encodeURIComponent(visitId)}/complete`, { method: "POST" });

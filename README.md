@@ -204,3 +204,11 @@ Run `sh supabase/tests/122_isolated.sh` with Docker for an isolated PostgreSQL 1
 From the backend directory run `python -m unittest -v test_visit_privacy test_visits`. Synthetic Auth and PostgREST responses exercise the API role checks, identity forwarding, restricted schedule fields, error handling and cache headers. The demo suite checks booking and profile changes.
 
 From the repository root run `sh supabase/tests/122_isolated.sh`. This also runs `123_privacy.sql` in the disposable database. It checks direct client permissions, revocation, account reassignment and the exact end of the visit in Israel local time. Do not run the SQL fixtures on a shared database.
+
+### Task 124 – ביקורות ודירוגים
+
+- בסביבת Supabase קיימת יש להחיל את `supabase/migrations/124_reviews.sql` לאחר migrations 120 ו־122. בהקמה נקייה, `supabase/schema.sql` כבר כולל אותה.
+- מנהל מסמן ביקור מאושר שהתקיים והסתיים כ״הושלם״ במסך השלמת ביקורים. אי אפשר לסמן ביקור עתידי, ממתין או מבוטל כהושלם.
+- חשבון המטופל/משפחה שהזמין ביקור שהושלם יכול לשלוח דירוג של 1–5 כוכבים וביקורת טקסט אופציונלית (עד 1,000 תווים). ביקורת אחת בלבד לכל ביקור, גם בבקשות מקבילות.
+- המטופל/משפחה יכולים לעיין בפרופיל הביקורות של מבקר מאומת, והמבקר רואה את ביקורותיו בפרופיל שלו. ממוצע מחושב מהביקורות בפועל; כאשר אין ביקורות מוצג שאין דירוגים. דירוגי הדוגמה הישנים ברשימת המבקרים נשמרים עד לביקורת האמיתית הראשונה כדי לא למחוק נתונים קיימים. אין להציג מזהי מטופלים או פרטי ביקור בביקורות.
+- בדיקות אוטומטיות: בתיקיית backend הפקודה `python -m unittest discover -v`; בתיקיית frontend הפקודות `npm test` ו־`npm run build`. בדיקת SQL מבודדת: מהשורש `sh supabase/tests/122_isolated.sh` (Docker נדרש; לא להריץ את קובץ הבדיקות על מסד הייצור).

@@ -112,6 +112,7 @@ class Repository:
         self.demo_links = {}
         self.demo_lock = Lock()
         self.demo_requests: list[dict] = []
+        self.demo_reviews: dict[str, dict] = {}
         self.demo_profiles: dict[tuple[str, str], dict] = {}
 
     @property
@@ -147,7 +148,12 @@ class Repository:
         order = SORT_ORDER.get(sort, SORT_ORDER["rating_desc"])
 
         if self.demo_mode:
-            visitors = _public_visitors(SAMPLE_VISITORS)
+            with self.demo_lock:
+                visitors = _public_visitors(SAMPLE_VISITORS)
+                for visitor in visitors:
+                    ratings = [r["rating"] for r in self.demo_reviews.values() if r["visitor_id"] == visitor["id"]]
+                    if ratings:
+                        visitor["rating"] = round(sum(ratings) / len(ratings), 1)
             if safe_hospital:
                 needle = safe_hospital.lower()
                 visitors = [item for item in visitors if needle in item["hospital"].lower()]
@@ -266,6 +272,17 @@ class Repository:
                         return visit
                 return None
         rows = await self._visit_api("POST", "rpc/confirm_visit", data={"visit": visit})
+        return rows[0] if rows else None
+
+    async def complete_visit(self, visit):
+        if self.demo_mode:
+            with self.demo_lock:
+                row = self._demo_visit(visit)
+                if row and row["status"] == "confirmed" and not active(row):
+                    row["status"] = "completed"
+                    return visit
+                return None
+        rows = await self._visit_api("POST", "rpc/complete_visit", data={"visit": visit})
         return rows[0] if rows else None
 
     async def cancel_visit(self, visit, owner):

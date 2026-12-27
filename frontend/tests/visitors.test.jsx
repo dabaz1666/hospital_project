@@ -228,3 +228,31 @@ test("treats a malformed non-array API response as an error", async () => {
   expect(alert.textContent).toContain("טעינת רשימת המבקרים נכשלה.");
   expect(screen.queryByText("אין כרגע מבקרים זמינים להצגה.")).toBeNull();
 });
+
+test("opens reviews from a visitor card and returns to the same filtered directory", async () => {
+  const profile = {visitor_id: AUTHORIZED_VISITOR.id, name: AUTHORIZED_VISITOR.name,
+    average_rating: 4.5, review_count: 2, reviews: [
+      {id:"r1",rating:4,comment:"ביקור טוב",created_at:"2026-12-01T10:00:00Z"},
+      {id:"r2",rating:5,comment:"ביקור מצוין",created_at:"2026-12-02T10:00:00Z"},
+    ]};
+  const api = vi.fn(async url => {
+    if (url.startsWith("/api/visitors")) return reply([AUTHORIZED_VISITOR]);
+    if (url.startsWith("/api/reviews/visitors/")) return reply(profile);
+    return reply({detail:"not found"},404);
+  });
+  vi.stubGlobal("fetch",api);
+  const user = userEvent.setup();
+  render(<VisitorsList />);
+  const hospital = await screen.findByLabelText("סינון לפי בית חולים");
+  await user.type(hospital,"שיבא");
+  await user.click(screen.getByRole("button",{name:"חיפוש מבקר"}));
+  await user.click(await screen.findByRole("button",{name:`דירוגים וביקורות של ${AUTHORIZED_VISITOR.name}`}));
+  expect(await screen.findByText("★ 4.50 / 5")).toBeTruthy();
+  expect(screen.getByText("ביקור טוב")).toBeTruthy();
+  await user.selectOptions(screen.getByLabelText("מיון ביקורות"),"rating_high");
+  await screen.findByText("ביקור מצוין");
+  expect(api.mock.calls.some(([url])=>url.endsWith("?sort=rating_high"))).toBe(true);
+  await user.click(screen.getByRole("button",{name:"חזרה לרשימת המבקרים"}));
+  expect(screen.getByLabelText("סינון לפי בית חולים").value).toBe("שיבא");
+  expect(screen.getByRole("heading",{level:3,name:AUTHORIZED_VISITOR.name})).toBeTruthy();
+});
