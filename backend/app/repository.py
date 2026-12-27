@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+﻿from datetime import datetime, timedelta
 from threading import Lock
 from zoneinfo import ZoneInfo
 import os
@@ -349,11 +349,11 @@ class Repository:
                 if details is not None:
                     previous = row["details"]
                     if kind == "patient" and (not previous or any(
-                        previous[field] != details[field] for field in ("patientName", "hospital")
+                        previous.get(field) != details.get(field) for field in ("patientName", "hospital")
                     )):
                         self.demo_episodes[owner] = str(uuid4())
                     changed = kind == "visitor" and previous is not None and any(
-                        previous[field] != details[field] for field in ("age", "gender")
+                        previous.get(field) != details.get(field) for field in ("age", "gender")
                     )
                     row = {"details": details, "review_required": row["review_required"] or changed}
                     self.demo_profiles[key] = row
@@ -379,3 +379,4 @@ class Repository:
             if not rows and details is not None:
                 raise httpx.HTTPError("No saved profile returned")
             return rows[0] if rows else empty
+

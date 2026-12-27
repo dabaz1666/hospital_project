@@ -248,3 +248,9 @@ footer { padding-block: 30px; color: #64748b; background: white; text-align: cen
 .review-feedback { padding: 10px; border-radius: 8px; }
 
 .visitor-review-link { width: 100%; margin-top: 12px; background: #075985; }
+
+.availability-card { display: grid; gap: 12px; max-width: 520px; padding: 16px; border: 1px solid #d0d7de; border-radius: 8px; }
+.availability-grid { display: grid; gap: 8px; }
+.availability-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.availability-error { color: #b42318; background: #fef3f2; padding: 8px 12px; border-radius: 6px; }
+.availability-success { color: #067647; background: #ecfdf3; padding: 8px 12px; border-radius: 6px; }

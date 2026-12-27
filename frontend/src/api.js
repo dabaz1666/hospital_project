@@ -1,7 +1,8 @@
-const API_BASE = "http://localhost:8000";
+﻿const API_BASE = "";
 
 async function request(path, options = {}) {
   const response = await fetch(`${API_BASE}${path}`, {
+    credentials: "include",
     headers: { "Content-Type": "application/json", ...options.headers },
     ...options,
   });
@@ -40,13 +41,13 @@ export const createVisitRequest = (payload) =>
   });
 
 export const loginUser = (payload) =>
-  request("/login", {
+  request("/api/auth/login", {
     method: "POST",
     body: JSON.stringify(payload),
   });
 
 export const registerUser = (payload) =>
-  request("/register", {
+  request("/api/auth/register", {
     method: "POST",
     body: JSON.stringify(payload),
   });
@@ -75,3 +76,64 @@ export const getMyReviews = (sort, signal) =>
 export const getAdminVisits = (signal) => request("/api/visit-requests", { signal });
 export const completeVisit = (visitId) =>
   request(`/api/visit-requests/${encodeURIComponent(visitId)}/complete`, { method: "POST" });
+
+
+const AVAILABILITY_DAYS = [
+  "sunday",
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+];
+
+const AVAILABILITY_STATES = new Set(["available", "partial", "unavailable"]);
+
+function buildApiError(response, body) {
+  const detail = body?.detail || body?.message || `HTTP ${response.status}`;
+  const err = new Error(detail);
+  err.status = response.status;
+  return err;
+}
+
+export async function getAvailability() {
+  const res = await fetch("/api/me/availability", {
+    method: "GET",
+    credentials: "include",
+    cache: "no-store",
+    headers: { Accept: "application/json" },
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw buildApiError(res, body);
+  return body;
+}
+
+export async function updateAvailability(availability) {
+  const payload = {};
+  for (const day of AVAILABILITY_DAYS) {
+    const val = availability?.[day];
+    if (AVAILABILITY_STATES.has(val)) {
+      payload[day] = val;
+    }
+  }
+
+  const res = await fetch("/api/me/availability", {
+    method: "PUT",
+    credentials: "include",
+    cache: "no-store",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw buildApiError(res, body);
+  return body;
+}
+
+export const getSession = () => request("/api/auth/session");
+
+export const logoutUser = () => request("/api/auth/logout", { method: "POST" });
+

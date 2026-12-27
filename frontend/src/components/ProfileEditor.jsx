@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { loadProfile, saveProfile } from "../api";
 import { PatientDetailsForm } from "./PatientDetailsForm";
 import { VisitorProfileForm } from "./VisitorProfileForm";
@@ -29,7 +29,7 @@ export function ProfileEditor({ kind }) {
 
   const initial = record.details && {
     ...record.details,
-    interests: record.details.interests.join(", "),
+    interests: (Array.isArray(record?.details?.interests) ? record.details.interests : []).join(", "),
   };
   return (
     <VisitorProfileForm
@@ -39,3 +39,4 @@ export function ProfileEditor({ kind }) {
     />
   );
 }
+

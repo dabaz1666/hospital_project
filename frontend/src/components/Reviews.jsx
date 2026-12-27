@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { completeVisit, getAdminVisits, getMyReviews, getReviewableVisits, getVisitorReviews, getVisitors, submitVisitReview } from "../api";
 
 const SORTS = [
@@ -77,7 +77,7 @@ function ReviewForm({ visit, onSaved }) {
   };
   return <form className="review-item" onSubmit={submit}>
     <h3>{visit.visitor_name}</h3>
-    <p>{visit.visit_date} · {visit.start_time.slice(0, 5)}</p>
+    <p>{visit.visit_date} · {(visit?.start_time ?? "").slice(0, 5)}</p>
     <fieldset className="star-field">
       <legend>דירוג הביקור</legend>
       <div className="star-options">
@@ -98,17 +98,17 @@ function ReviewForm({ visit, onSaved }) {
 
 export function PatientReviews() {
   const visits = useResource(getReviewableVisits, []);
-  const directory = useResource(() => getVisitors(), []);
+  const directory = useResource((signal) => getVisitors("", signal).catch((err) => (err?.status === 403 ? [] : Promise.reject(err))), []);
   const [saved, setSaved] = useState([]);
   const [selected, setSelected] = useState("");
-  const verified = (directory.data ?? []).filter(v => v.verified);
+  const verified = (Array.isArray(directory.data) ? directory.data : (directory.data?.visitors ?? [])).filter(v => v.verified);
   return <div className="reviews-workspace">
     <section className="profile-form reviews-panel">
       <h2>ביקורים שהושלמו</h2>
       <LoadState resource={visits}/>
       {visits.data?.length === 0 && <p className="status">אין ביקורים שהושלמו.</p>}
-      {visits.data?.map(visit => visit.reviewed || saved.includes(visit.id) ?
-        <article className="review-item" key={visit.id}><h3>{visit.visitor_name}</h3><p>{visit.visit_date} · {visit.start_time.slice(0, 5)}</p><p role="status">הביקורת כבר נשלחה.</p></article> :
+      {(Array.isArray(visits.data) ? visits.data : []).map(visit => visit.reviewed || saved.includes(visit.id) ?
+        <article className="review-item" key={visit.id}><h3>{visit.visitor_name}</h3><p>{visit.visit_date} · {(visit?.start_time ?? "").slice(0, 5)}</p><p role="status">הביקורת כבר נשלחה.</p></article> :
         <ReviewForm key={visit.id} visit={visit} onSaved={id => setSaved(current => [...current, id])} />)}
     </section>
     <section className="profile-form reviews-panel">
@@ -152,3 +152,5 @@ export function AdminCompletion() {
     </article>)}
   </section>;
 }
+
+

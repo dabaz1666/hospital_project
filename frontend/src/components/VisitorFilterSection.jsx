@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+﻿import { useState, useEffect, useCallback } from "react";
 import { getVisitors } from "../api";
 
 function matchesSearchTerm(visitor, term) {
@@ -143,7 +143,7 @@ export function VisitorFilterSection() {
                 <strong>{visitor.name || visitor.full_name || "מבקר"}</strong>
                 {visitor.hospital ? ` · ${visitor.hospital}` : ""}
                 {Array.isArray(visitor.interests) && visitor.interests.length > 0
-                  ? ` · ${visitor.interests.join(", ")}`
+                  ? ` · ${(Array.isArray(visitor?.interests) ? visitor.interests : []).join(", ")}`
                   : ""}
               </li>
             ))
