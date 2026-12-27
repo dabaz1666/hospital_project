@@ -85,26 +85,28 @@ test("visitor account does not see visitors list navigation", async () => {
   expect(api.mock.calls.some(([url]) => url.startsWith("/api/visitors"))).toBe(false);
 });
 
-test("admin account can navigate to visitors list", async () => {
+test("admin opens customer service and sees only management navigation", async () => {
   const api = vi.fn(async (url) => {
     if (url === "/api/auth/session") {
       return reply({ user: { id: "a1", email: "admin@example.com", full_name: "מנהל", role: "admin" } });
     }
-    if (url === "/api/me/visitor") {
-      return reply({ details: null, review_required: false });
-    }
-    if (url === "/api/visitors") {
-      return reply([SECOND_VISITOR]);
-    }
+    if (url === "/api/incidents" || url === "/api/visit-requests") return reply([]);
     return reply({ detail: "not found" }, 404);
   });
   vi.stubGlobal("fetch", api);
 
   const user = userEvent.setup();
   render(<App />);
-
-  await user.click(await screen.findByRole("button", { name: "רשימת מבקרים" }));
-  expect(await screen.findByRole("heading", { level: 3, name: SECOND_VISITOR.name })).toBeTruthy();
+  expect(await screen.findByRole("heading", { level: 1, name: "ניהול פניות שירות" })).toBeTruthy();
+  for (const name of ["פרופיל מבקר", "פרטי מטופל", "רשימת מבקרים", "זמינות שבועית", "דירוגים וביקורות", "דיווח על חריגות"]) {
+    expect(screen.queryByRole("button", { name })).toBeNull();
+  }
+  expect(screen.getByRole("button", { name: "פניות שירות" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "השלמת ביקורים" }));
+  expect(await screen.findByRole("heading", { level: 1, name: "השלמת ביקורים" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "פניות שירות" }));
+  expect(await screen.findByRole("heading", { level: 1, name: "ניהול פניות שירות" })).toBeTruthy();
+  expect(api.mock.calls.some(([url]) => url.startsWith("/api/me/") || url.startsWith("/api/visitors"))).toBe(false);
 });
 
 test("displays only verified visitors and allowlisted public fields", async () => {

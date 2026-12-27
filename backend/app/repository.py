@@ -113,6 +113,8 @@ class Repository:
         self.demo_lock = Lock()
         self.demo_requests: list[dict] = []
         self.demo_reviews: dict[str, dict] = {}
+        self.demo_incidents: dict[str, dict] = {}
+        self.demo_escrow_holds: dict[str, bool] = {}
         self.demo_profiles: dict[tuple[str, str], dict] = {}
 
     @property
@@ -284,6 +286,22 @@ class Repository:
                 return None
         rows = await self._visit_api("POST", "rpc/complete_visit", data={"visit": visit})
         return rows[0] if rows else None
+
+    async def can_release_visit_escrow(self, visit: str) -> bool:
+        """Release prerequisite only; no provider or transfer exists yet.
+
+        A future payment writer must lock the booking and check the database gate
+        in its own transaction. False or a database error must never release funds.
+        """
+        if self.demo_mode:
+            with self.demo_lock:
+                row = self._demo_visit(visit)
+                return bool(row and row["status"] == "completed" and not active(row)
+                            and not self.demo_escrow_holds.get(visit, False)
+                            and not any(t["visit_id"] == visit and t["status"] == "open"
+                                        for t in self.demo_incidents.values()))
+        result = await self._visit_api("POST", "rpc/can_release_visit_escrow", data={"visit": visit})
+        return result is True
 
     async def cancel_visit(self, visit, owner):
         if self.demo_mode:
