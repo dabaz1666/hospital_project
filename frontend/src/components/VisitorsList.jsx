@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { getVisitors } from "../api";
 import { ReviewProfile } from "./Reviews";
 
@@ -103,7 +103,7 @@ export function VisitorsList() {
         if (!Array.isArray(data)) {
           throw new Error("טעינת רשימת המבקרים נכשלה. נסו שוב.");
         }
-        setVisitors(data.map(toAuthorizedVisitor).filter(Boolean));
+        setVisitors((Array.isArray(data) ? data : (data?.visitors ?? [])).map(toAuthorizedVisitor).filter(Boolean));
       })
       .catch((err) => {
         if (!controller.signal.aborted) {
@@ -344,3 +344,4 @@ export function VisitorsList() {
     </div>
   );
 }
+

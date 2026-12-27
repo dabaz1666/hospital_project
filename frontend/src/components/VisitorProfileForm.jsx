@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+﻿import { useEffect, useRef, useState } from "react";
 import { AvailabilitySelector, INITIAL_AVAILABILITY } from "./AvailabilitySelector";
 
 const LANGUAGE_OPTIONS = ["עברית", "אנגלית", "ערבית", "רוסית", "צרפתית"];
@@ -38,7 +38,7 @@ export function VisitorProfileForm({ initial, onSave, reviewRequired }) {
   const toggleLanguage = (language) => {
     setProfile((current) => ({
       ...current,
-      languages: current.languages.includes(language)
+      languages: (Array.isArray(current?.languages) ? current.languages : []).includes(language)
         ? current.languages.filter((item) => item !== language)
         : [...current.languages, language],
     }));
@@ -212,7 +212,7 @@ export function VisitorProfileForm({ initial, onSave, reviewRequired }) {
             <label key={language} className="checkbox-field compact">
               <input
                 type="checkbox"
-                checked={profile.languages.includes(language)}
+                checked={(Array.isArray(profile?.languages) ? profile.languages : []).includes(language)}
                 onChange={() => toggleLanguage(language)}
               />
               {language}
@@ -247,3 +247,4 @@ export function VisitorProfileForm({ initial, onSave, reviewRequired }) {
     </form>
   );
 }
+

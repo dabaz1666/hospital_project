@@ -1,4 +1,4 @@
-import { getSession, logoutUser } from "./api";
+﻿import { getSession, logoutUser } from "./api";
 import { useState, useEffect } from "react";
 import AuthScreens from "./AuthScreens";
 import { PatientDetailsForm } from "./components/PatientDetailsForm";
@@ -7,6 +7,7 @@ import { VisitorFilterSection } from "./components/VisitorFilterSection";
 import { ProfileEditor } from "./components/ProfileEditor";
 import { VisitorsList } from "./components/VisitorsList";
 import { PatientReviews, ReviewProfile, AdminCompletion } from "./components/Reviews";
+import AvailabilityEditor from "./components/AvailabilityEditor";
 
 const ROLE_LABELS = {
   visitor: "מבקר",
@@ -21,6 +22,13 @@ const VIEW_CONTENT = {
     description: "דרגו ביקור שהושלם וצפו בביקורות על מבקרים.",
     workspaceLabel: "דירוגים וביקורות",
     footer: "VisitMe · דירוגים וביקורות",
+  },
+  availability: {
+    eyebrow: "זמינות שבועית",
+    title: "זמינות שבועית",
+    description: "עדכנו את הזמינות השבועית שלכם לביקורים.",
+    workspaceLabel: "זמינות שבועית",
+    footer: "VisitMe - זמינות שבועית",
   },
   completion: {
     eyebrow: "ניהול ביקורים",
@@ -147,6 +155,7 @@ export default function App() {
             )}
 
             {role === "patient" && <button className={effectiveView === "reviews" ? "nav-button active" : "nav-button"} type="button" onClick={() => setActiveView("reviews")}>דירוגים וביקורות</button>}
+            {(role === "visitor" || role === "admin") && (<button className={effectiveView === "availability" ? "nav-button active" : "nav-button"} type="button" onClick={() => setActiveView("availability")}>זמינות שבועית</button>)}
             {role === "admin" && <button className={effectiveView === "completion" ? "nav-button active" : "nav-button"} type="button" onClick={() => setActiveView("completion")}>השלמת ביקורים</button>}
 
             <button
@@ -180,6 +189,7 @@ export default function App() {
           <VisitorsList />
         ) : effectiveView === "reviews" && role === "patient" ? (
           <PatientReviews />
+        ) : effectiveView === "availability" && (role === "visitor" || role === "admin") ? (<AvailabilityEditor />
         ) : effectiveView === "completion" && role === "admin" ? (
           <AdminCompletion />
         ) : (
@@ -198,3 +208,6 @@ export default function App() {
     </main>
   );
 }
+
+
+
