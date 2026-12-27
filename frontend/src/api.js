@@ -137,3 +137,13 @@ export const getSession = () => request("/api/auth/session");
 
 export const logoutUser = () => request("/api/auth/logout", { method: "POST" });
 
+export const getIncidentVisits = (signal) => request("/api/incidents/visits", { signal });
+export const getIncidentTickets = (signal) => request("/api/incidents", { signal });
+export const submitIncident = (visitId, category, description) =>
+  request(`/api/incidents/visits/${encodeURIComponent(visitId)}`, {
+    method: "POST", body: JSON.stringify({ category, description }),
+  });
+export const resolveIncident = (ticketId, resolution) =>
+  request(`/api/incidents/${encodeURIComponent(ticketId)}/resolve`, {
+    method: "POST", body: JSON.stringify({ resolution }),
+  });

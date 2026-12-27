@@ -165,7 +165,6 @@ footer { padding-block: 30px; color: #64748b; background: white; text-align: cen
 .error-text {
   color: #dc2626;
 }
-```[cite: 10]
 
 .review-badge, .review-notice { background: #fff5da; color: #783b07; }
 .review-badge { width: fit-content; border-radius: 999px; padding: 6px 12px; font-size: .9rem; font-weight: 700; }
@@ -254,3 +253,24 @@ footer { padding-block: 30px; color: #64748b; background: white; text-align: cen
 .availability-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .availability-error { color: #b42318; background: #fef3f2; padding: 8px 12px; border-radius: 6px; }
 .availability-success { color: #067647; background: #ecfdf3; padding: 8px 12px; border-radius: 6px; }
+/* AB#125 – private incident reports and customer-service queue */
+.incidents-panel h2 { margin-bottom: 18px; }
+.incident-form, .incident-resolve-form { display: grid; gap: 14px; }
+.incident-form textarea, .incident-resolve-form textarea { resize: vertical; }
+.incident-form button, .incident-resolve-form button { justify-self: start; }
+.incident-form button:disabled, .incident-resolve-form button:disabled {
+  opacity: .55; cursor: not-allowed;
+}
+.incident-ticket { border: 1px solid #d5e4ed; border-radius: 16px; padding: 18px; margin-top: 14px; overflow-wrap: anywhere; }
+.incident-ticket-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.incident-ticket-heading h3 { margin: 0; }
+.incident-badge { padding: 5px 12px; border-radius: 15px; font-size: .85rem; font-weight: 700; }
+.incident-open { background: #fef3c7; color: #92400e; }
+.incident-resolved, .incident-clear, .incident-notice { background: #dcfce7; color: #166534; }
+.incident-hold { background: #fff3db; color: #854d0e; }
+.incident-hold, .incident-clear, .incident-notice { border-radius: 10px; padding: 12px; line-height: 1.6; }
+.incident-reference { font-size: .8rem; color: #526575; }
+.incident-description { white-space: pre-wrap; overflow-wrap: anywhere; }
+.incident-resolution { border-top: 1px solid #d5e4ed; padding-top: 12px; margin-top: 12px; }
+.incident-resolution p { white-space: pre-wrap; }
+.incident-resolve-form { margin-top: 16px; }

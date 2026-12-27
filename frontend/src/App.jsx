@@ -8,6 +8,7 @@ import { ProfileEditor } from "./components/ProfileEditor";
 import { VisitorsList } from "./components/VisitorsList";
 import { PatientReviews, ReviewProfile, AdminCompletion } from "./components/Reviews";
 import AvailabilityEditor from "./components/AvailabilityEditor";
+import { IncidentsPage } from "./components/Incidents";
 
 const ROLE_LABELS = {
   visitor: "מבקר",
@@ -16,6 +17,20 @@ const ROLE_LABELS = {
 };
 
 const VIEW_CONTENT = {
+  incidents: {
+    eyebrow: "הביקורים שלי",
+    title: "דיווח על חריגות",
+    description: "דווחו באופן פרטי על אי התאמה או התנהגות לא הולמת ועקבו אחר הפנייה.",
+    workspaceLabel: "דיווח על חריגות",
+    footer: "VisitMe · דיווח על חריגות",
+  },
+  support: {
+    eyebrow: "שירות לקוחות",
+    title: "ניהול פניות שירות",
+    description: "בררו פניות על ביקורים וסגרו אותן רק לאחר השלמת הבירור.",
+    workspaceLabel: "פניות שירות",
+    footer: "VisitMe · שירות לקוחות",
+  },
   reviews: {
     eyebrow: "הביקורים שלי",
     title: "דירוגים וביקורות",
@@ -60,8 +75,15 @@ const VIEW_CONTENT = {
   },
 };
 
+// Keep account-specific views separate from administration.
+const VIEWS_BY_ROLE = {
+  patient: ["patient-details", "visitors-list", "reviews", "incidents"],
+  visitor: ["visitor-profile", "availability", "incidents"],
+  admin: ["support", "completion"],
+};
+
 function defaultViewForRole(role) {
-  return role === "patient" ? "patient-details" : "visitor-profile";
+  return (VIEWS_BY_ROLE[role] ?? VIEWS_BY_ROLE.visitor)[0];
 }
 
 export default function App() {
@@ -99,15 +121,11 @@ export default function App() {
 
   const user = authData.user ?? {};
   const role = user.role ?? "visitor";
-  const canViewVisitorProfile = role === "visitor" || role === "admin";
-  const canViewPatientDetails = role === "patient" || role === "admin";
-  const canViewVisitorsList = role === "patient" || role === "admin";
-  const effectiveView =
-    (activeView === "visitors-list" && !canViewVisitorsList) ||
-    (activeView === "reviews" && role !== "patient") ||
-    (activeView === "completion" && role !== "admin")
-      ? defaultViewForRole(role)
-      : activeView;
+  const allowedViews = VIEWS_BY_ROLE[role] ?? VIEWS_BY_ROLE.visitor;
+  const canViewVisitorProfile = allowedViews.includes("visitor-profile");
+  const canViewPatientDetails = allowedViews.includes("patient-details");
+  const canViewVisitorsList = allowedViews.includes("visitors-list");
+  const effectiveView = allowedViews.includes(activeView) ? activeView : defaultViewForRole(role);
   const viewContent = VIEW_CONTENT[effectiveView];
 
   return (
@@ -155,8 +173,11 @@ export default function App() {
             )}
 
             {role === "patient" && <button className={effectiveView === "reviews" ? "nav-button active" : "nav-button"} type="button" onClick={() => setActiveView("reviews")}>דירוגים וביקורות</button>}
-            {(role === "visitor" || role === "admin") && (<button className={effectiveView === "availability" ? "nav-button active" : "nav-button"} type="button" onClick={() => setActiveView("availability")}>זמינות שבועית</button>)}
+            {role === "visitor" && (<button className={effectiveView === "availability" ? "nav-button active" : "nav-button"} type="button" onClick={() => setActiveView("availability")}>זמינות שבועית</button>)}
             {role === "admin" && <button className={effectiveView === "completion" ? "nav-button active" : "nav-button"} type="button" onClick={() => setActiveView("completion")}>השלמת ביקורים</button>}
+            {["patient", "visitor"].includes(role) && <button className={effectiveView === "incidents" ? "nav-button active" : "nav-button"} type="button" onClick={() => setActiveView("incidents")}>דיווח על חריגות</button>}
+            {role === "admin" && <button className={effectiveView === "support" ? "nav-button active" : "nav-button"} type="button" onClick={() => setActiveView("support")}>פניות שירות</button>}
+
 
             <button
               className="nav-button"
@@ -189,9 +210,13 @@ export default function App() {
           <VisitorsList />
         ) : effectiveView === "reviews" && role === "patient" ? (
           <PatientReviews />
-        ) : effectiveView === "availability" && (role === "visitor" || role === "admin") ? (<AvailabilityEditor />
+        ) : effectiveView === "availability" && role === "visitor" ? (<AvailabilityEditor />
         ) : effectiveView === "completion" && role === "admin" ? (
           <AdminCompletion />
+        ) : effectiveView === "incidents" ? (
+          <IncidentsPage key="incidents" />
+        ) : effectiveView === "support" ? (
+          <IncidentsPage key="support" admin />
         ) : (
           <>
             <ProfileEditor key={effectiveView} kind={effectiveView === "visitor-profile" ? "visitor" : "patient"} />
@@ -200,7 +225,10 @@ export default function App() {
         )}
       </section>
 
-      <VisitorFilterSection />
+      {canViewVisitorsList && effectiveView !== "visitor-profile" && effectiveView !== "visitors-list" &&
+        effectiveView !== "incidents" && effectiveView !== "support" && (
+        <VisitorFilterSection />
+      )}
 
       <footer>
         <div className="shell">{viewContent.footer}</div>

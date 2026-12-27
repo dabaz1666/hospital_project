@@ -14,6 +14,7 @@ from .repository import Repository, SlotConflict
 from .schemas import Visitor
 from .visits import router as visits_router
 from .reviews import router as reviews_router
+from .incidents import router as incidents_router
 
 
 app = FastAPI(title="VisitMe API", version="0.1.0")
@@ -23,6 +24,7 @@ app.include_router(availability_router)
 app.include_router(profiles_router)
 app.include_router(visits_router)
 app.include_router(reviews_router)
+app.include_router(incidents_router)
 app.state.repository = repository
 
 app.add_middleware(
@@ -89,7 +91,7 @@ async def conflict(request, exc):
 @app.exception_handler(RequestValidationError)
 async def validation_error(request, exc):
     # Avoid echoing credentials in FastAPI validation responses.
-    if request.url.path.startswith(("/api/me/", "/api/visit-requests", "/api/reviews")):
+    if request.url.path.startswith(("/api/me/", "/api/visit-requests", "/api/reviews", "/api/incidents")):
         return JSONResponse(status_code=422, content={"detail": "בדקו את הערכים שהוזנו בטופס."})
     if request.url.path.endswith(("/login", "/register")):
         return JSONResponse(status_code=422, content={"detail": "בדקו את כתובת המייל והסיסמה. בהרשמה נדרשים לפחות 6 תווים."})

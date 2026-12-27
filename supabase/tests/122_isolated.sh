@@ -82,3 +82,5 @@ SQL
 echo 'Concurrency, adjacency and medical data access checks passed.'
 sql < supabase/tests/124_reviews.sql
 echo 'Review authorization, completion, duplicate and aggregate checks passed.'
+sql < supabase/tests/125_incidents.sql
+echo 'Incident reporting, automatic support tickets, escrow holds, authorization and resolution checks passed.'
