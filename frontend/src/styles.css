@@ -224,3 +224,27 @@ footer { padding-block: 30px; color: #64748b; background: white; text-align: cen
 @media (max-width: 600px) {
   .visitors-filters-grid { grid-template-columns: 1fr; }
 }
+
+/* AB#124 – reviews */
+.reviews-workspace { display: grid; gap: 22px; }
+.reviews-panel { margin-top: 22px; }
+.reviews-workspace .reviews-panel { margin-top: 0; }
+.review-item { display: grid; gap: 12px; margin-top: 16px; padding: 18px; border: 1px solid #d5e4ed; border-radius: 16px; }
+.review-item h3, .review-item p { margin: 0; }
+.review-item button { justify-self: start; }
+.star-field { border: 0; padding: 0; margin: 0; }
+.star-field legend { font-weight: 700; }
+.star-options { display: flex; gap: 8px; }
+.star-options label { position: relative; cursor: pointer; display: block; font-size: 2rem; color: #6b7280; }
+.star-options label.star-selected { color: #b77900; }
+.star-options input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.star-options label:focus-within { outline: 2px solid #0369a1; outline-offset: 3px; border-radius: 4px; }
+.review-average { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; color: #9a6700; }
+.review-average strong { font-size: 1.35rem; }
+.reviews-list { padding: 0; margin: 0; list-style: none; }
+.reviews-list li { border-top: 1px solid #d5e4ed; padding-block: 14px; overflow-wrap: anywhere; }
+.review-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.review-line time { color: #526575; }
+.review-feedback { padding: 10px; border-radius: 8px; }
+
+.visitor-review-link { width: 100%; margin-top: 12px; background: #075985; }

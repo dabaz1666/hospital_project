@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getVisitors } from "../api";
+import { ReviewProfile } from "./Reviews";
 
 const LANGUAGE_OPTIONS = ["עברית", "אנגלית", "ערבית", "רוסית", "צרפתית"];
 const RATING_OPTIONS = [
@@ -84,6 +85,7 @@ function countLabel(count) {
 
 export function VisitorsList() {
   const [visitors, setVisitors] = useState([]);
+  const [selectedVisitor, setSelectedVisitor] = useState(null);
   const [draftFilters, setDraftFilters] = useState(INITIAL_FILTERS);
   const [appliedFilters, setAppliedFilters] = useState(INITIAL_FILTERS);
   const [loading, setLoading] = useState(true);
@@ -157,6 +159,15 @@ export function VisitorsList() {
 
   const filtered = hasActiveFilters(appliedFilters);
   const searched = hasSearchCriteria(appliedFilters);
+
+  if (selectedVisitor) {
+    return (
+      <div className="visitors-panel">
+        <button type="button" className="text-button" onClick={() => setSelectedVisitor(null)}>חזרה לרשימת המבקרים</button>
+        <ReviewProfile key={selectedVisitor} visitorId={selectedVisitor} />
+      </div>
+    );
+  }
 
   return (
     <div className="visitors-panel">
@@ -323,6 +334,9 @@ export function VisitorsList() {
                 )}
                 <span className="verified-badge">מבקר מאומת</span>
               </div>
+              <button type="button" className="visitor-review-link" onClick={() => setSelectedVisitor(visitor.id)}>
+                דירוגים וביקורות של {visitor.name}
+              </button>
             </article>
           ))}
         </div>
