@@ -147,3 +147,22 @@ export const resolveIncident = (ticketId, resolution) =>
   request(`/api/incidents/${encodeURIComponent(ticketId)}/resolve`, {
     method: "POST", body: JSON.stringify({ resolution }),
   });
+export async function getChatMessages(visitRequestId) {
+  const res = await fetch(`/api/visits/${visitRequestId}/messages`);
+  if (!res.ok) {
+    throw new Error("טעינת הודעות הצ'אט נכשלה");
+  }
+  return res.json();
+}
+
+export async function sendChatMessage(visitRequestId, payload) {
+  const res = await fetch(`/api/visits/${visitRequestId}/messages`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    throw new Error("שליחת ההודעה נכשלה");
+  }
+  return res.json();
+}
