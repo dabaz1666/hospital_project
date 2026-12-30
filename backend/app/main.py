@@ -1,21 +1,23 @@
-from fastapi.exceptions import RequestValidationError
-from fastapi.exception_handlers import request_validation_exception_handler
-from fastapi.responses import JSONResponse
+from datetime import datetime, timezone
 from typing import Literal
+from uuid import uuid4
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, Response, status
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from httpx import HTTPError
+from pydantic import BaseModel, Field
+
 from .auth import current_user, router
 from .availability import router as availability_router
+from .incidents import router as incidents_router
 from .profiles import router as profiles_router
-from fastapi.middleware.cors import CORSMiddleware
-from httpx import HTTPError
-
 from .repository import Repository, SlotConflict
+from .reviews import router as reviews_router
 from .schemas import Visitor
 from .visits import router as visits_router
-from .reviews import router as reviews_router
-from .incidents import router as incidents_router
-
 
 app = FastAPI(title="VisitMe API", version="0.1.0")
 repository = Repository()
@@ -34,6 +36,74 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT"],
     allow_headers=["*"],
 )
+
+
+class ChatMessageCreate(BaseModel):
+    content: str = Field(..., min_length=1, max_length=2000)
+    sender_id: str | None = None
+
+
+chat_router = APIRouter(prefix="/api", tags=["chat"])
+_MEMORY_MESSAGES: dict[str, list[dict]] = {}
+
+
+def _get_messages_store(request: Request, visit_request_id: str) -> list[dict]:
+    repo = getattr(request.app.state, "repository", None)
+    if repo is not None:
+        if not hasattr(repo, "chat_messages"):
+            repo.chat_messages = {}
+        return repo.chat_messages.setdefault(visit_request_id, [])
+    return _MEMORY_MESSAGES.setdefault(visit_request_id, [])
+
+
+@chat_router.get("/visits/{visit_request_id}/messages")
+async def list_chat_messages(
+    visit_request_id: str,
+    request: Request,
+    user=Depends(current_user),
+):
+    store = _get_messages_store(request, visit_request_id)
+    return sorted(store, key=lambda m: m.get("created_at", ""))
+
+
+@chat_router.post(
+    "/visits/{visit_request_id}/messages",
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_chat_message(
+    visit_request_id: str,
+    payload: ChatMessageCreate,
+    request: Request,
+    user=Depends(current_user),
+):
+    cleaned_content = payload.content.strip()
+    if not cleaned_content:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="תוכן ההודעה אינו יכול להיות ריק.",
+        )
+
+    sender = (
+        payload.sender_id
+        or (user.get("id") if isinstance(user, dict) else getattr(user, "id", None))
+        or (user.get("email") if isinstance(user, dict) else getattr(user, "email", None))
+        or "user"
+    )
+
+    message = {
+        "id": str(uuid4()),
+        "visit_request_id": visit_request_id,
+        "sender_id": str(sender),
+        "content": cleaned_content,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+    store = _get_messages_store(request, visit_request_id)
+    store.append(message)
+    return message
+
+
+app.include_router(chat_router)
 
 
 @app.get("/health")
